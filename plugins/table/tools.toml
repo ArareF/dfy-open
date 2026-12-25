@@ -1,0 +1,27 @@
+# 牌桌这一块工具的声明：工作室第一次装牌桌时接在作品目录的 tools.toml 后面，以后就是那一份说了算。
+# 她下是跑 工具/table 的 play；他在页面上的操作经身体的门转来，跑 door（page 是他看的页面在哪个目录，门只给这下面的文件）。
+
+[[tool]]
+name = "game"
+block = "下棋"
+do = "下"
+kind = "娱乐"
+card = "他在牌桌上开了局、或者想和他下一盘时"
+label = "下棋"
+describe = "我能在牌桌上和他下棋（五子棋、黑白棋）。牌桌是我和他共用的：他在网页上下，我在这里下，一次只有一局。什么都不填是看一眼牌桌：棋盘现在什么样、轮到谁，下完了的那局也看得到结果。at 填位置是轮到我时下一步：列字母加行数字，比如 H8，A 在最左，第 1 行在最上面。start 填下什么是摆一局新的。resign 填 true 是这局认输。五子棋 15 路，连成五个就赢；黑白棋 8 路，夹住对方的子翻过来，最后数谁的子多。都是黑先。"
+command = "cd 工具 && /opt/venv/bin/python -m table play"
+output = "json"
+page = "工具/table/page"
+door = "cd 工具 && /opt/venv/bin/python -m table door"
+[tool.params.at]
+type = "string"
+description = "下在哪，比如 H8"
+[tool.params.start]
+type = "string"
+description = "摆一局新的，下什么：五子棋、黑白棋"
+[tool.params.i_go_first]
+type = "boolean"
+description = "摆新的一局时：我执黑先走；不填是他执黑先走"
+[tool.params.resign]
+type = "boolean"
+description = "true 是这局认输"

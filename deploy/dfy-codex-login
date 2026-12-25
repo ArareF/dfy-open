@@ -1,0 +1,28 @@
+#!/bin/sh
+# 仅供管理员在可信终端执行。登录容器不处理聊天或参考文件。
+set -eu
+volume=dfy_codex_auth
+case "$#" in
+    0) test -t 0 && test -t 1 || exit 2
+       interactive=yes ;;
+    1) test "$1" = status || exit 2
+       interactive=no ;;
+    *) exit 2 ;;
+esac
+if ! docker volume inspect "$volume" >/dev/null 2>&1; then
+    docker volume create "$volume" >/dev/null
+    docker run --rm --network none --read-only --cap-drop ALL --cap-add CHOWN \
+        -v "$volume:/auth" debian:trixie-slim sh -ec 'chmod 700 /auth && chown 10009:10009 /auth'
+fi
+login() {
+    action=$1
+    shift
+    docker run --rm --log-driver none --read-only --cap-drop ALL --security-opt no-new-privileges \
+        --user 10009:10009 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777 \
+        -v "$volume:/job" --entrypoint /bin/codex "$@" dfy-codex:0.178.0 \
+        login -c 'cli_auth_credentials_store="file"' -c 'log_dir="/tmp"' "$action"
+}
+if [ "$interactive" = yes ]; then
+    login --device-auth -it
+fi
+login status --network none

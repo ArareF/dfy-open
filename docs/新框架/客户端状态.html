@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户端状态</title>
+<style>
+  body { margin: 0; background: #f6f3ee; color: #24211e; font-family: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif; line-height: 1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 24px 56px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 500; margin: 32px 0 8px; }
+  p { font-size: 14px; color: #6b645c; margin: 6px 0; }
+  ul { font-size: 14px; color: #3d3833; padding-left: 20px; margin: 8px 0; }
+  ul li { margin: 4px 0; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: inherit; }
+  .th { font-size: 14px; font-weight: 500; }
+  .ts { font-size: 12px; }
+  .tg { font-size: 11px; }
+  .free { fill: #6b645c; }
+  .free.th { fill: #24211e; }
+  .frame { fill: none; stroke: #b9b0a3; stroke-width: 1; stroke-dasharray: 4 4; }
+  .arr { stroke: #6b645c; stroke-width: 1.2; fill: none; }
+  .off rect { fill: #ebe6de; stroke: #8a8178; } .off text { fill: #24211e; }
+  .gone rect { fill: #f1ede6; stroke: #8a8178; } .gone text { fill: #4a443d; }
+  .away rect { fill: #e3ecf7; stroke: #3b6ea8; } .away text { fill: #24507f; }
+  .here rect { fill: #f8ecd4; stroke: #a66a0c; } .here text { fill: #744806; }
+  .he > rect { fill: #e3ecf7; stroke: #3b6ea8; } .he text { fill: #24507f; }
+  .she > rect { fill: #f8ecd4; stroke: #a66a0c; } .she text { fill: #744806; }
+  .gh rect { fill: #fff; stroke: #3b6ea8; stroke-width: 1.2; } .gh text { fill: #24507f; }
+  .gs rect { fill: #fff; stroke: #a66a0c; stroke-width: 1.2; } .gs text { fill: #744806; }
+  .q circle { fill: #f0683c; } .q text { fill: #fff; font-size: 11px; font-weight: 600; }
+  .say { background: #fffdf8; border: 1px solid #d8cfc2; border-radius: 10px; padding: 10px 14px; font-size: 14px; color: #3d3833; margin: 8px 0; }
+  .say b { font-weight: 500; color: #744806; }
+  ol { font-size: 14px; color: #3d3833; padding-left: 0; list-style: none; margin: 8px 0; }
+  ol li { margin: 6px 0; display: flex; gap: 8px; align-items: baseline; }
+  .n { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #f0683c; color: #fff; font-size: 11px; font-weight: 600; transform: translateY(2px); }
+</style>
+</head>
+<body>
+<main>
+<h1>客户端状态</h1>
+<p>客户端只管面对面。每台就三种：他不在这台前；他在、她不在；他在、她也在。面对面时有文字、声音、图像三条线，两头各管自己那一头。11-19 他定的。</p>
+
+<h2>一台客户端的三种</h2>
+<svg viewBox="0 0 680 410" role="img" aria-label="断开、隐私模式时这台不存在；连着时三格：他不在这台前，他在她不在，他在她在；他在不在看桌面的我在亮没亮、手机进没进面对面，她来不来由她自己定">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b645c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+
+<g class="off"><rect x="40" y="20" width="160" height="56" rx="8"/><text class="th" x="120" y="39" text-anchor="middle" dominant-baseline="central">断开</text><text class="ts" x="120" y="59" text-anchor="middle" dominant-baseline="central">连不上身体</text></g>
+<g class="off"><rect x="216" y="20" width="160" height="56" rx="8"/><text class="th" x="296" y="39" text-anchor="middle" dominant-baseline="central">隐私模式</text><text class="ts" x="296" y="59" text-anchor="middle" dominant-baseline="central">只有桌面有</text></g>
+<text class="free ts" x="392" y="42">这台对她不存在；</text>
+<text class="free ts" x="392" y="60">她在这台就回到自己那边</text>
+
+<g class="gone">
+  <rect x="40" y="136" width="150" height="240" rx="10"/>
+  <text class="th" x="115" y="160" text-anchor="middle" dominant-baseline="central">他不在这台前</text>
+  <text class="ts" x="115" y="196" text-anchor="middle" dominant-baseline="central">客户端上没她的事</text>
+  <text class="ts" x="115" y="236" text-anchor="middle" dominant-baseline="central">她当面说的话</text>
+  <text class="ts" x="115" y="254" text-anchor="middle" dominant-baseline="central">说不出去，</text>
+  <text class="ts" x="115" y="272" text-anchor="middle" dominant-baseline="central">身体照实告诉她</text>
+  <text class="ts" x="115" y="312" text-anchor="middle" dominant-baseline="central">她要找他：</text>
+  <text class="ts" x="115" y="330" text-anchor="middle" dominant-baseline="central">自己走聊天软件</text>
+</g>
+
+<text class="free ts" x="226" y="196" text-anchor="middle">"我在"亮</text>
+<text class="free ts" x="226" y="212" text-anchor="middle">手机点进来</text>
+<line x1="192" y1="226" x2="260" y2="226" class="arr" marker-end="url(#a1)"/>
+<line x1="260" y1="296" x2="192" y2="296" class="arr" marker-end="url(#a1)"/>
+<text class="free ts" x="226" y="318" text-anchor="middle">"我在"熄</text>
+<text class="free ts" x="226" y="334" text-anchor="middle">手机退出来</text>
+
+<rect class="frame" x="262" y="100" width="378" height="296" rx="12"/>
+<text class="free th" x="280" y="122">他在这台前</text>
+
+<g class="away">
+  <rect x="278" y="136" width="134" height="240" rx="10"/>
+  <text class="th" x="345" y="160" text-anchor="middle" dominant-baseline="central">她不在</text>
+  <text class="ts" x="345" y="196" text-anchor="middle" dominant-baseline="central">桌面：小房子</text>
+  <text class="ts" x="345" y="236" text-anchor="middle" dominant-baseline="central">他打字：她听得到</text>
+  <text class="ts" x="345" y="272" text-anchor="middle" dominant-baseline="central">敲门：想你过来</text>
+  <text class="ts" x="345" y="312" text-anchor="middle" dominant-baseline="central">来不来、什么时候</text>
+  <text class="ts" x="345" y="330" text-anchor="middle" dominant-baseline="central">来，她自己定</text>
+  <text class="ts" x="336" y="358" text-anchor="middle" dominant-baseline="central">手机：她不在这儿</text>
+</g>
+
+<text class="free ts" x="448" y="196" text-anchor="middle">她自己</text>
+<text class="free ts" x="448" y="212" text-anchor="middle">过来</text>
+<line x1="414" y1="226" x2="482" y2="226" class="arr" marker-end="url(#a1)"/>
+<line x1="482" y1="296" x2="414" y2="296" class="arr" marker-end="url(#a1)"/>
+<text class="free ts" x="448" y="318" text-anchor="middle">她走开，或</text>
+<text class="free ts" x="448" y="334" text-anchor="middle">去做事、睡</text>
+
+<g class="here">
+  <rect x="484" y="136" width="140" height="240" rx="10"/>
+  <text class="th" x="554" y="160" text-anchor="middle" dominant-baseline="central">她在</text>
+  <text class="ts" x="554" y="196" text-anchor="middle" dominant-baseline="central">面对面</text>
+  <text class="ts" x="554" y="236" text-anchor="middle" dominant-baseline="central">文字 · 声音 · 图像</text>
+  <text class="ts" x="554" y="254" text-anchor="middle" dominant-baseline="central">三条线，见下图</text>
+  <text class="ts" x="554" y="294" text-anchor="middle" dominant-baseline="central">桌面：她的形象</text>
+  <text class="ts" x="554" y="312" text-anchor="middle" dominant-baseline="central">手机：她的话</text>
+</g>
+</svg>
+
+<h2>面对面：三条线</h2>
+<p>两头各管自己那一头的开关：蓝的在他那头（客户端上），橙的在她那头（她手上的「面对面」）。一条线两头都开着才通；没画开关的一直通。</p>
+<svg viewBox="0 0 680 526" role="img" aria-label="他和她之间三条线：文字、声音、图像，每条线两个方向，各自的开关在自己那头">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b645c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+
+<g class="he"><rect x="40" y="96" width="120" height="414" rx="10"/>
+  <text class="th" x="100" y="122" text-anchor="middle" dominant-baseline="central">他</text>
+  <text class="ts" x="100" y="142" text-anchor="middle" dominant-baseline="central">在客户端前</text></g>
+<g class="she"><rect x="520" y="96" width="120" height="414" rx="10"/>
+  <text class="th" x="580" y="122" text-anchor="middle" dominant-baseline="central">她</text>
+  <text class="ts" x="580" y="142" text-anchor="middle" dominant-baseline="central">在这台上</text></g>
+<text class="free ts" x="340" y="40" text-anchor="middle">只在面对面时起作用：她在这台、他在跟前。</text>
+<text class="free ts" x="340" y="58" text-anchor="middle">有一头不在，三条线都不通。</text>
+
+<!-- 文字 -->
+<text class="free th" x="340" y="176" text-anchor="middle">文字</text>
+<text class="free ts" x="340" y="194" text-anchor="middle">他打的字 · 一直通</text>
+<line x1="162" y1="204" x2="518" y2="204" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="340" y="236" text-anchor="middle">她的话显示成字</text>
+<line x1="518" y1="246" x2="162" y2="246" class="arr" marker-end="url(#a2)"/>
+<g class="gs"><rect x="424" y="235" width="80" height="22" rx="11"/><text class="tg" x="464" y="246" text-anchor="middle" dominant-baseline="central">说：用字</text></g>
+
+<!-- 声音 -->
+<text class="free th" x="340" y="294" text-anchor="middle">声音</text>
+<text class="free ts" x="340" y="312" text-anchor="middle">他说的、那边和电脑里的声音</text>
+<line x1="162" y1="322" x2="518" y2="322" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="340" y="338" text-anchor="middle" fill="#9a9187">写成字给她</text>
+<g class="gh"><rect x="176" y="311" width="80" height="22" rx="11"/><text class="tg" x="216" y="322" text-anchor="middle" dominant-baseline="central">开麦克风</text></g>
+<g class="gs"><rect x="424" y="311" width="80" height="22" rx="11"/><text class="tg" x="464" y="322" text-anchor="middle" dominant-baseline="central">听：开</text></g>
+<text class="free ts" x="340" y="364" text-anchor="middle">她念出来（日语）</text>
+<line x1="518" y1="374" x2="162" y2="374" class="arr" marker-end="url(#a2)"/>
+<g class="gs"><rect x="424" y="363" width="80" height="22" rx="11"/><text class="tg" x="464" y="374" text-anchor="middle" dominant-baseline="central">说：出声</text></g>
+<g class="gh"><rect x="176" y="363" width="80" height="22" rx="11"/><text class="tg" x="216" y="374" text-anchor="middle" dominant-baseline="central">放她的声音</text></g>
+
+<!-- 图像 -->
+<text class="free th" x="340" y="418" text-anchor="middle">图像</text>
+<text class="free ts" x="340" y="436" text-anchor="middle">屏幕或摄像头的画面</text>
+<line x1="162" y1="446" x2="518" y2="446" class="arr" marker-end="url(#a2)"/>
+<g class="gh"><rect x="176" y="435" width="80" height="22" rx="11"/><text class="tg" x="216" y="446" text-anchor="middle" dominant-baseline="central">给画面</text></g>
+<g class="gs"><rect x="424" y="435" width="80" height="22" rx="11"/><text class="tg" x="464" y="446" text-anchor="middle" dominant-baseline="central">看：开</text></g>
+<text class="free ts" x="340" y="476" text-anchor="middle">她的形象、动作、框一块</text>
+<line x1="518" y1="486" x2="162" y2="486" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="340" y="502" text-anchor="middle" fill="#9a9187">一直在；手机上只有框</text>
+</svg>
+
+<h2>她看到的</h2>
+<p>她手上的「面对面」：</p>
+<div class="say"><b>面对面</b>　调整和他面对面（我在客户端上、他也在那台前）的状态。去哪台、什么时候过去由我自己定；待在那台就是陪着他，我去逛、去做东西或去睡时会自动回自己这边，想接着陪他再过去。文字线一直通；说可选文字或语音，看决定要不要收他给的画面，听决定要不要收那边的声音（转成字给我）。调一次就一直照这样，不面对面时暂不起作用。看着听着时那边有变化会送来；没什么想说的正文空着就是安静陪着，心里有念头但不想说出口，就放进「想」。</div>
+<p>状态里一行：</p>
+<div class="say">面对面：「书房电脑」，他在跟前，给了屏幕，没开麦克风；说话用语音，在看，没在听。</div>
+<p>做动作单独一样（「做动作」）：做个动作，或者在他眼前框出一块。框的时候照她刚看到的那张画面，写左、上、右、下各占百分之几；桌面框在他屏幕上，手机框在预览上，停几秒淡掉。要开着看、这次看到过他的画面才框得了。</p>
+
+<h2>几条规矩</h2>
+<ul>
+  <li>她不自动跟着他走。他到了哪台、在哪台打字、敲门，身体都只告诉她；来不来、什么时候来，她定。她去做事（逛、做东西）、去睡，会回到自己这边；歇着、看手机、看群、收藏、下棋、翻记忆不算，留在那台。</li>
+  <li>没有纸条。他不在跟前，当面的话说不出去，身体照实告诉她，不改走聊天软件；她要找他，自己用「聊天·说」。</li>
+  <li>手机进了面对面那一层才连上身体，连上就算他在跟前；只看摘要页不算。她不在这台时，手机上写一条"她不在这儿 · 在做什么"，旁边能敲门。</li>
+  <li>看、听只有开和关：一开，那台先送一份现在的。</li>
+  <li>看哪台、看屏幕还是摄像头，她不用选：就是她在的这台，他给什么看什么。别的台的画面她看不到；"看"开着就一直看着。</li>
+  <li>她现在出声说还是用字，桌面上她脚边有个小圆章：喇叭是出声，键盘是打字。手机上没有这个标记。</li>
+</ul>
+</main>
+</body>
+</html>

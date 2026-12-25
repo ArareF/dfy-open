@@ -1,0 +1,329 @@
+# 身体 + 独立工作室（设计文档第 5、14 节）。
+# 服务器上：cp .env.example .env 并填好，然后 docker compose up -d --build
+# 工作室里的 chromium 是 apt 装的：定期 docker compose build --pull --no-cache studio 再 up，
+# 不然它一直停在第一次构建时的版本
+#
+# 隔离（防火墙见 deploy/entrypoint.sh）：
+# - studio_inner 是内部网络，只有身体和工作室；身体单向调工作室的服务（:8768）。
+# - 身体的防火墙丢弃内部网络进来的新连接，工作室反连不了。
+# - 工作室只能上公网；它的作品进程连不了工作室自己的服务（设了 DFY_STUDIO_PROXY 的，另放行到代理那一个地址）。
+# - 工作室不挂身体的任何目录，拿不到 .env；没有容器挂 docker.sock，它关不掉自己。
+# - 作品展示页（studio_site）只读挂工作室的作品目录，只给 site/ 下的静态文件，不连任何内部网络。
+# - 它的 QQ（qq，profile qq）在自己的 qq_inner 上，只能上公网；身体经 qq_inner 单向连它的 OneBot 端口（:3001），
+#   身体的防火墙丢弃 qq_inner 进来的新连接。.env 里 COMPOSE_PROFILES=qq，平常的 up 就带上它。
+# - 她的声音（voice）在自己的 voice_inner 上，不出网；身体单向连它的 :8090，身体的防火墙丢弃 voice_inner 进来的新连接。
+name: dfy
+
+x-locked: &locked
+  restart: unless-stopped
+  init: true  # tini 当 1 号进程：主进程被 health.sh 杀掉时容器跟着退出、被拉起
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+# 只给入口脚本写防火墙、降权用；降权后进程一项能力都没有（工作室的服务例外，见 entrypoint.sh）。
+# KILL 给 tini：主进程降权成了别的 uid，没有它 tini 转发不了信号（docker stop 的 SIGTERM、终端的 SIGWINCH），
+# 会直接崩掉，主进程来不及好好关机
+x-firewall-caps: &firewall-caps [NET_ADMIN, SETUID, SETGID, SETPCAP, KILL]
+
+# QQ 和试号脚本可能把收到的消息正文打进日志：只留最近一点够排查用，不在病历之外再攒一份聊天记录
+x-short-logs: &short-logs
+  driver: json-file
+  options:
+    max-size: 1m
+    max-file: "2"
+
+x-body-build: &body-build
+  context: .
+  dockerfile: deploy/body.Dockerfile
+  args:
+    # 部署时：DFY_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build body monitor backup（别的服务见 docs/部署.md）
+    DFY_VERSION: ${DFY_VERSION:-}
+
+services:
+  body:
+    <<: *locked
+    build: *body-build
+    image: dfy-body:latest
+    cap_add: *firewall-caps
+    read_only: true
+    tmpfs: [/tmp, /run]
+    env_file: [.env]  # API 密钥只进身体；DFY_STUDIO_TOKEN 也从这里来（dfy/plugins.py 调工作室时带上）
+    environment:
+      DFY_ROLE: body
+      DFY_UID: "10001"
+      DFY_STUDIO_SUBNET: ${DFY_STUDIO_SUBNET:-10.250.1.0/24}
+      DFY_QQ_SUBNET: ${DFY_QQ_SUBNET:-10.250.2.0/24}
+      DFY_VOICE_SUBNET: ${DFY_VOICE_SUBNET:-10.250.3.0/24}
+      DFY_VOICE_URL: http://voice:8090  # 她的声音（dfy/voice.py）；voice 没起来时照文字出
+    volumes:
+      - ${DFY_DATA_DIR:-./data}:/app/data
+      # 他的硬信息（里面的 硬信息.txt）：判泄露时带给判断模型。只读，不放数据目录（那里跟着每天的备份）；没有这份文件照样跑
+      - ${DFY_PRIVATE_DIR:-/srv/dfy/private}:/private:ro
+    networks: [studio_inner, qq_inner, voice_inner, egress]
+    ports:
+      - "127.0.0.1:8082:8082"  # 桌宠通道（第 17 节）：只开在宿主机本机，你的设备经 tailscale serve 连
+      # 他的门（dfy/door.py）：他看她工具的页面（牌桌这些）。服务器上执行一次 sudo tailscale serve --bg --https=8444 8083
+      - "127.0.0.1:8083:8083"
+    # 宿主机内存吃紧时先杀别的：工作室里的网页吃满内存，不该让身体先被 OOM 掉
+    oom_score_adj: -500
+    pids_limit: 512
+    # 停机时先做完手上这一跳再记一笔被关掉了（dfy/__main__.py）；一跳里可能在等模型（看图单次最长 60 秒），
+    # 看动图、视频还要先解开拼分镜（最多再约 80 秒），这时 90 秒不一定等得完
+    stop_grace_period: 90s
+    healthcheck:
+      # 存活信号（dfy/alive.py）过期就杀掉主进程，卡死不退出也能被拉起。
+      # 以 10001 跑：容器里的 root 没有 DAC_OVERRIDE，进不了 data/
+      # health.sh 对刚起来的主进程有宽限（HEALTH_GRACE_SECONDS，默认 300 秒），start_period 管不住它自己杀进程
+      test: ["CMD", "setpriv", "--reuid=10001", "--regid=10001", "--clear-groups", "/app/deploy/health.sh", "python", "-m", "dfy.alive"]
+      interval: 60s
+      timeout: 45s
+      start_period: 30s
+
+  # 独立工作室（设计文档第 5 节）：作品目录是一块持久的盘，后台任务、定时任务、她的工具（逛、新闻、自己做的）都在这里跑；
+  # 登着她账号的 chromium 也在这里，一直开着（studio/browser.py）。
+  # 服务以 root 跑（要把文件交给作品用户、写自己的记录、当作品进程的看管人），所以多要 CHOWN 和 DAC_OVERRIDE；
+  # 作品进程降成 10003、一项能力都没有
+  studio:
+    <<: *locked
+    build: &studio-build
+      context: .
+      dockerfile: deploy/studio.Dockerfile
+    image: dfy-studio:latest
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, KILL, CHOWN, DAC_OVERRIDE]
+    shm_size: 1gb  # chromium 需要
+    environment:
+      DFY_ROLE: studio
+      DFY_UID: "10003"  # 作品进程的 uid（studio/workspace.py 的 WORK_UID），防火墙按它拦
+      # 只有身体知道的令牌：服务只认带着它来的请求。.env 里不填就只靠防火墙
+      STUDIO_TOKEN: ${DFY_STUDIO_TOKEN:-}
+      # 作品目录的上限（GB）：按 du 查，超了拒绝新写入、停后台任务，不删东西（命名卷本身没有上限）
+      STUDIO_QUOTA_GB: ${DFY_STUDIO_QUOTA_GB:-40}
+      # 可选：作品进程走的代理（http://主机:端口 或 socks5://…）。不填就直连；填了 entrypoint.sh 放行到它
+      DFY_STUDIO_PROXY: ${DFY_STUDIO_PROXY:-}
+    read_only: true
+    tmpfs:
+      # 作品的临时文件；tmpfs 算在 mem_limit 里（512M / 8G）。装依赖装进作品目录（.venv、~/.local），重启不丢
+      - /tmp:size=512m,mode=1777
+    volumes:
+      # 作品目录：默认是命名卷 studio_works；.env 里设 DFY_STUDIO_DIR=/srv/dfy/studio 就 bind 到宿主机目录
+      - ${DFY_STUDIO_DIR:-studio_works}:/workspace
+      # 旧版的快照卷：只为第一次启动时把作品搬进作品目录（原件改名留在这里）。作品进程进不去（700，归 root）
+      - studio_snapshots:/snapshots
+      # 它自己账号的凭证（用户放，chown 10003、chmod 700 / 600）：只读，只有工作室挂，身体看不到
+      - ${DFY_STUDIO_SECRETS:-/srv/dfy/studio-secrets}:/secrets:ro
+      # 她的账号：那个一直开着的浏览器的用户目录（X 这些登在里面）、B 站和油管的凭证。归作品用户，能读能写；
+      # 不在作品目录里：不进每天的备份，展示页看不到，也不算进作品目录的上限
+      - ${DFY_STUDIO_ACCOUNTS:-/srv/dfy/studio-accounts}:/accounts
+    dns: [1.1.1.1, 8.8.8.8]
+    networks: [studio_inner, studio_egress]
+    # 一个吃内存、挖矿的网页最多吃掉这么多，碰不到身体
+    mem_limit: 8g
+    cpus: 6.0
+    pids_limit: 1536  # 按线程算；后台任务、定时任务、她的工具和两个 chromium（一直开着的、截图的）一起用
+    healthcheck:
+      # 服务不应答就杀掉重来（以 root 跑：服务本身是 root）
+      test: ["CMD", "/opt/dfy/health.sh", "/opt/venv/bin/python", "-m", "studio.health"]
+      interval: 60s
+      timeout: 45s
+      start_period: 30s
+
+  # 状态监视器（第 15 节）：看不到 .env，不连 inner，数据目录纯只读挂进来（不写留痕、不改档案）。
+  # 端口只开在宿主机本机；给你的设备看靠 Tailscale：服务器上执行一次 sudo tailscale serve --bg 8080
+  monitor:
+    <<: *locked
+    build: *body-build
+    image: dfy-body:latest
+    user: "10001:10001"
+    entrypoint: []  # 不需要防火墙和降权：本来就以普通用户跑、没有任何能力
+    command: ["python", "-m", "dfy.monitor"]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DFY_MONITOR_HOST: 0.0.0.0
+      DFY_MONITOR_CACHE: /cache  # 折好的结果存这里，重启接着读（dfy/monitor_keep.py）；删了会从头折一遍
+      # 作品展示页的地址（.env 里填的）：页面右上角放个入口
+      DFY_STUDIO_SITE_URL: ${DFY_STUDIO_SITE_URL:-}
+      # 只拿来查余额（dfy/balance.py），不调模型
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      DFY_XAI_MANAGEMENT_KEY: ${DFY_XAI_MANAGEMENT_KEY:-}
+    volumes:
+      - ${DFY_DATA_DIR:-./data}:/app/data:ro
+      # 桌宠客户端的发布目录（scripts/release_client.py 用 user 传上来的），只读，在 /client/ 下给各台电脑检查更新
+      - ${DFY_CLIENT_RELEASES:-./client-releases}:/app/client-releases:ro
+      - monitor_cache:/cache
+    networks: [monitor]
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # 她的声音：身体自己的念的服务（voice/server.py）。
+  # 模型文件在命名卷 voice_model 里，只读挂进来（怎么放进去看 docs/部署.md）。改了 voice/ 或这里才点名 voice。
+  voice:
+    <<: *locked
+    build:
+      context: .
+      dockerfile: deploy/voice.Dockerfile
+    image: dfy-voice:latest
+    user: "10005:10005"
+    entrypoint: []  # 不需要防火墙和降权：本来就以普通用户跑、没有任何能力，所在的网络也出不了网
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      VOICE_THREADS: "6"
+      OMP_NUM_THREADS: "6"
+    volumes:
+      - voice_model:/model:ro
+    networks: [voice_inner]
+    mem_limit: 3g  # 载完、念 150 字的长段最多约 1.4GB（在他的电脑上量的）
+    cpus: 6.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/opt/venv/bin/python", "-c", "import json, os, urllib.request; url = 'http://127.0.0.1:' + os.getenv('VOICE_PORT', '8090') + '/health'; raise SystemExit(not json.load(urllib.request.urlopen(url, timeout=3))['ready'])"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+
+  # 作品展示页（第 5、14 节）：以 nobody 跑、只读挂作品目录，不连 studio_inner、不挂身体数据。
+  # 端口只开在宿主机本机 8081。给你的设备看靠服务器上的 sudo tailscale serve --bg --https=8443 8081
+  studio_site:
+    <<: *locked
+    build: *studio-build
+    image: dfy-studio:latest
+    user: "65534:65534"
+    entrypoint: []  # 不需要防火墙和降权：本来就以 nobody 跑、没有任何能力
+    command: ["/opt/venv/bin/python", "-m", "studio.site"]
+    read_only: true
+    environment:
+      STUDIO_SITE_ROOT: /works/site
+    volumes:
+      - ${DFY_STUDIO_DIR:-studio_works}:/works:ro
+    networks: [studio_site]
+    ports:
+      - "127.0.0.1:8081:8081"
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+
+  # 它的 QQ：SnowLuma 登它自己的号，身体经 qq_inner 连 OneBot 的 WebSocket。
+  # 在 qq 这个 profile 里：.env 设 COMPOSE_PROFILES=qq 以后平常的 up 就带上它，不设就只有用 --profile qq 才起：
+  #   docker compose --profile qq up -d --build qq        起来
+  #   扫码在远程桌面（只开在宿主机本机 6081）：在自己电脑上 ssh -L 6081:127.0.0.1:6081 user@服务器，打开
+  #   http://127.0.0.1:6081/ ，密码 docker compose exec -T qq cat /app/data/config/vnc-password
+  # 入口要以 root 改用户、chown、起桌面，所以多要 CHOWN、DAC_OVERRIDE、FOWNER。SnowLuma 用 ptrace 把钩子注入 QQ，
+  # 按官方要求给 SYS_PTRACE、关 seccomp、去掉 no-new-privileges（node 靠文件能力拿 ptrace，no-new-privileges 会让它失效）。
+  # 隔离比别的容器弱：所以它不挂身体数据、不挂别的凭证，只能上公网，端口只放行上面说的那些
+  qq:
+    <<: *locked
+    profiles: [qq]
+    build:
+      context: .
+      dockerfile: deploy/qq.Dockerfile
+    image: dfy-qq:latest
+    security_opt: ["seccomp=unconfined"]
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, KILL, CHOWN, DAC_OVERRIDE, FOWNER, SYS_PTRACE]
+    environment:
+      DFY_ROLE: qq
+      DFY_UID: "10004"
+      SNOWLUMA_UID: "10004"
+      SNOWLUMA_GID: "10004"
+      DFY_QQ_SUBNET: ${DFY_QQ_SUBNET:-10.250.2.0/24}
+      # OneBot 的令牌（deploy/qq_start.sh 每次启动写进配置），身体和试号脚本连的时候带上
+      DFY_QQ_TOKEN: ${DFY_QQ_TOKEN:-}
+      # 它的 QQ 号：qq_start.sh 按它写这个号的 OneBot 配置
+      DFY_QQ_ACCOUNT: ${DFY_QQ_ACCOUNT:-}
+      # 远程桌面的密码；不填第一次起时随机生成，存在 /app/data/config/vnc-password
+      VNC_PASSWD: ${DFY_QQ_VNC_PASSWD:-}
+    dns: [1.1.1.1, 8.8.8.8]
+    # QQ 把登录态和这台"电脑"绑在一起：主机名、网卡 MAC 每次重建容器都会变，变了就要重新扫码（11-03 实测）。
+    # 两样都写死（machine-id 由 SnowLuma 存在 /app/data/config/machine-id）；改了它们就等于换了一台电脑
+    hostname: qq-pc
+    volumes:
+      # 登录状态（就是这个号的凭证）和 SnowLuma 配置，归 10004。不备份：丢了重新扫码，好友和群都在号上
+      - ${DFY_QQ_DIR:-/srv/dfy/qq}/sl/data:/app/data
+      - ${DFY_QQ_DIR:-/srv/dfy/qq}/sl/config:/app/.config
+      - ${DFY_QQ_DIR:-/srv/dfy/qq}/sl/share:/app/.local/share
+    networks:
+      qq_inner:
+        mac_address: "02:00:00:00:00:01"
+      qq_egress:
+        mac_address: "02:00:00:00:00:02"
+    ports:
+      - "127.0.0.1:5099:5099"  # WebUI
+      - "127.0.0.1:6081:6081"  # 扫码的远程桌面
+    shm_size: 1g  # QQ 是 Electron，和 chromium 一样要共享内存；官方要求 1g
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 1024  # 按线程算
+    logging: *short-logs
+
+  # 试号脚本（scripts/qq_probe.py）：用身体的镜像、不挂身体数据，连 qq 的 WebSocket；出网只为试着下载图片。
+  #   docker compose --profile qq run --rm qq_probe python scripts/qq_probe.py info
+  qq_probe:
+    profiles: [qq]
+    build: *body-build
+    image: dfy-body:latest
+    user: "10001:10001"
+    entrypoint: []
+    command: ["python", "scripts/qq_probe.py", "--help"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DFY_QQ_TOKEN: ${DFY_QQ_TOKEN:-}
+      DFY_QQ_URL: ws://qq:3001
+      PYTHONIOENCODING: utf-8
+    networks: [qq_inner, egress]
+    logging: *short-logs
+
+  backup:
+    <<: *locked
+    build: *body-build
+    image: dfy-body:latest
+    user: "10001:10001"
+    entrypoint: []  # 不联网，用不着防火墙和降权
+    command: ["python", "-m", "dfy.backup"]
+    read_only: true
+    tmpfs: [/tmp]
+    network_mode: none
+    environment:
+      DFY_BACKUP_DIR: /backups
+      # 工作室的作品目录也备份（另一个 studio-*.tar.gz，不带 .venv、node_modules 这些）；.env 里设 0 就不备份
+      DFY_BACKUP_STUDIO: ${DFY_BACKUP_STUDIO:-1}
+      DFY_BACKUP_STUDIO_DIR: /studio
+      # 第二份备份（10-31）：宿主机设了 DFY_BACKUP_MIRROR_DIR 才拷，没设就只存一份
+      DFY_BACKUP_MIRROR_DIR: ${DFY_BACKUP_MIRROR_DIR:+/backups-mirror}
+    volumes:
+      - ${DFY_DATA_DIR:-./data}:/app/data:ro
+      - ${DFY_BACKUP_DIR:-./backups}:/backups
+      # 没设镜像目录时挂的是主备份目录本身，不会用到
+      - ${DFY_BACKUP_MIRROR_DIR:-${DFY_BACKUP_DIR:-./backups}}:/backups-mirror
+      - ${DFY_STUDIO_DIR:-studio_works}:/studio:ro
+
+networks:
+  studio_inner:  # 身体 ↔ 工作室
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DFY_STUDIO_SUBNET:-10.250.1.0/24}
+  qq_inner:  # 身体（和试号脚本）↔ 它的 QQ
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DFY_QQ_SUBNET:-10.250.2.0/24}
+  voice_inner:  # 身体 ↔ 她的声音
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DFY_VOICE_SUBNET:-10.250.3.0/24}
+  egress: {}  # 身体出网：云端 API
+  studio_egress: {}  # 工作室独立出网
+  qq_egress: {}  # 它的 QQ 出网连腾讯，和别的分开
+  monitor: {}  # 只为把监视器的端口映射到宿主机本机
+  studio_site: {}  # 只为把作品展示页的端口映射到宿主机本机
+
+volumes:
+  studio_works: {}  # 工作室的作品目录（DFY_STUDIO_DIR 没设时用它）
+  studio_snapshots: {}  # 旧版的作品快照（10-29 之前）；搬进作品目录以后只剩改了名的原件
+  voice_model: {}  # 她的声音的模型文件
+  monitor_cache: {}  # 监视器折好的结果，可以随时删

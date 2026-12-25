@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>牌桌</title>
+<style>
+  :root {
+    --page: #f4f1ea;
+    --ink: #2a2622;
+    --ink-soft: #6f675d;
+    --rule: #d9d2c5;
+    --board: #e3c58f;
+    --board-line: #6b5330;
+    --felt: #2f7d5b;
+    --felt-line: #1f5a40;
+    --stone-black: #1c1b1a;
+    --stone-white: #faf8f3;
+    --stone-edge: #8a8378;
+    --mark: #c0392b;
+    --hint: rgba(28, 27, 26, 0.28);
+    --button: #2a2622;
+    --button-ink: #f4f1ea;
+    --warn: #a3341f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #1b1a18;
+      --ink: #ece7de;
+      --ink-soft: #a39b8f;
+      --rule: #3a3731;
+      --board: #b8975f;
+      --board-line: #4d3b20;
+      --felt: #276a4d;
+      --felt-line: #174531;
+      --stone-edge: #5c574f;
+      --hint: rgba(250, 248, 243, 0.4);
+      --button: #ece7de;
+      --button-ink: #1b1a18;
+      --warn: #e58a73;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  #her { color: var(--ink-soft); font-size: 14px; }
+  #status { margin: 14px 0 4px; font-size: 18px; font-weight: 600; min-height: 27px; }
+  #detail { color: var(--ink-soft); font-size: 14px; min-height: 21px; }
+  #board { display: block; width: 100%; height: auto; margin: 12px 0; touch-action: manipulation; }
+  #board.mine { cursor: pointer; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+  .controls label { font-size: 14px; }
+  select, button {
+    font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px; border-radius: 8px;
+    border: 1px solid var(--rule); background: transparent; color: var(--ink);
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--button); color: var(--button-ink); border-color: var(--button); }
+  button:active { transform: scale(0.96); }
+  button[hidden] { display: none; }
+  #resign { margin-left: auto; }
+  #error { color: var(--warn); font-size: 14px; min-height: 21px; margin-top: 10px; }
+  svg text { font: 13px system-ui, sans-serif; fill: var(--ink-soft); user-select: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>牌桌</h1>
+    <span id="her"></span>
+  </header>
+  <div id="status"></div>
+  <div id="detail"></div>
+  <svg id="board" role="img" aria-label="棋盘"></svg>
+  <div class="controls">
+    <label>下什么 <select id="kind"></select></label>
+    <label>谁先 <select id="first"><option value="him">我先（执黑）</option><option value="her">她先（执黑）</option></select></label>
+    <button id="start" class="primary">新开一局</button>
+    <button id="resign" hidden>认输</button>
+  </div>
+  <div id="error"></div>
+</main>
+<script>
+"use strict";
+const POLL_MS = 1500;          // 多久取一次局面
+const PENDING_MS = 90000;      // 落了子、她那边一直没记下，过这么久就不再等
+const CELL = 40, PAD = 28;     // 棋盘一格多大、四周留给坐标的边
+const COLUMNS = "ABCDEFGHIJKLMNO";
+const SIDE = {black: "黑", white: "白"};
+const HER = {awake: "她醒着", resting: "她在歇着，歇完会看到", asleep: "她睡着了，醒来会看到"};
+const SVG = "http://www.w3.org/2000/svg";
+const KINDS = [{kind: "gomoku", label: "五子棋"}, {kind: "othello", label: "黑白棋"}];  // 还没下过时列这几种
+const $ = id => document.getElementById(id);
+
+let view = null;      // 最近一次取到的局面（table.json）
+let her = "";         // 她醒没醒（身体的门给的）
+let pending = null;   // 我刚落、她那边还没记下的子：{id, moves, at, since}
+let kindsFilled = false;
+
+function el(name, attrs, text) {
+  const node = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const center = i => PAD + CELL / 2 + i * CELL;
+const nameOf = (x, y) => COLUMNS[x] + (y + 1);
+
+function drawBoard(g) {
+  const svg = $("board"), n = g.size, side = PAD * 2 + n * CELL, othello = g.kind === "othello";
+  svg.setAttribute("viewBox", `0 0 ${side} ${side}`);
+  svg.replaceChildren();
+  svg.append(el("rect", {x: PAD, y: PAD, width: n * CELL, height: n * CELL, rx: 4,
+                         fill: othello ? "var(--felt)" : "var(--board)"}));
+  const line = othello ? "var(--felt-line)" : "var(--board-line)";
+  for (let i = 0; i <= (othello ? n : n - 1); i++) {
+    const at = othello ? PAD + i * CELL : center(i);
+    const from = othello ? PAD : center(0), to = othello ? PAD + n * CELL : center(n - 1);
+    svg.append(el("line", {x1: at, y1: from, x2: at, y2: to, stroke: line, "stroke-width": 1}));
+    svg.append(el("line", {x1: from, y1: at, x2: to, y2: at, stroke: line, "stroke-width": 1}));
+  }
+  for (let i = 0; i < n; i++) {
+    svg.append(el("text", {x: center(i), y: PAD - 9, "text-anchor": "middle"}, COLUMNS[i]));
+    svg.append(el("text", {x: PAD - 9, y: center(i) + 4, "text-anchor": "end"}, String(i + 1)));
+  }
+  const stone = (x, y, color, opacity) => svg.append(el("circle", {
+    cx: center(x), cy: center(y), r: CELL * 0.42, opacity,
+    fill: color === "black" ? "var(--stone-black)" : "var(--stone-white)", stroke: "var(--stone-edge)", "stroke-width": 1}));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = g.cells[y * n + x], at = nameOf(x, y);
+    if (c) stone(x, y, c, 1);
+    else if (pending && pending.at === at) stone(x, y, g.his, 0.45);
+    else if (g.legal.includes(at) && !pending) svg.append(el("circle", {cx: center(x), cy: center(y), r: 5, fill: "var(--hint)"}));
+    if (g.line.includes(at)) svg.append(el("circle", {cx: center(x), cy: center(y), r: CELL * 0.42, fill: "none",
+                                                      stroke: "var(--mark)", "stroke-width": 3}));
+    else if (g.last === at) svg.append(el("circle", {cx: center(x), cy: center(y), r: 4, fill: "var(--mark)"}));
+  }
+  svg.classList.toggle("mine", g.turn === g.his && !pending);
+}
+
+function drawEmpty() {
+  const svg = $("board");
+  svg.replaceChildren();
+  svg.setAttribute("viewBox", "0 0 10 1");
+  svg.classList.remove("mine");
+}
+
+function statusOf(g) {
+  if (!g) return ["还没有棋局", "挑一种，新开一局。"];
+  const mine = `${g.label} · 你执${SIDE[g.his]}`;
+  const score = g.kind === "othello" ? ` · 黑 ${g.black} 白 ${g.white}` : "";
+  const detail = mine + score + ` · 第 ${g.moves} 手`;
+  if (g.over === "resign") return [g.winner === g.his ? "她认输了，你赢了" : "你认输了，她赢了", detail];
+  if (g.over === "dropped") return ["这一局收了", detail];
+  if (g.over === "draw") return ["和了", detail];
+  if (g.over === "win") return [g.winner === g.his ? "你赢了" : "她赢了", detail];
+  if (pending) return ["落子了，等她看到", detail];
+  const skipped = g.skipped ? `${g.skipped === g.his ? "你" : "她"}没有能下的地方，跳过。` : "";
+  return [skipped + (g.turn === g.his ? "轮到你" : "轮到她"), detail];
+}
+
+function render() {
+  if (!view) return;
+  $("her").textContent = HER[her] || "";
+  if (!kindsFilled) {
+    for (const k of (view.kinds.length ? view.kinds : KINDS)) $("kind").append(new Option(k.label, k.kind));
+    kindsFilled = true;
+  }
+  const g = view.game;
+  if (pending && (!g || g.id !== pending.id || g.moves > pending.moves || g.over
+                  || Date.now() - pending.since > PENDING_MS)) pending = null;
+  const [status, detail] = statusOf(g);
+  $("status").textContent = status;
+  $("detail").textContent = detail;
+  $("resign").hidden = !g || !!g.over;
+  if (g) drawBoard(g); else drawEmpty();
+}
+
+async function poll() {
+  try {
+    const r = await fetch("table.json", {cache: "no-store"});
+    if (r.status === 404) view = {kinds: [], game: null};  // 还没下过：她那边还没写出局面
+    else if (!r.ok) throw new Error("取不到局面");
+    else view = await r.json();
+    const h = await fetch("/_her", {cache: "no-store"});
+    her = h.ok ? (await h.json()).her : "";
+    render();
+  } catch (e) {
+    $("her").textContent = "连不上牌桌";
+  }
+}
+
+async function act(path, body) {
+  $("error").textContent = "";
+  try {
+    const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "没做成");
+    return true;
+  } catch (e) {
+    $("error").textContent = e.message;
+    return false;
+  } finally {
+    poll();
+  }
+}
+
+$("board").addEventListener("click", async ev => {
+  const g = view && view.game;
+  if (!g || g.over || g.turn !== g.his || pending) return;
+  const svg = $("board"), box = svg.getBoundingClientRect(), side = PAD * 2 + g.size * CELL;
+  const x = Math.floor(((ev.clientX - box.left) / box.width * side - PAD) / CELL);
+  const y = Math.floor(((ev.clientY - box.top) / box.height * side - PAD) / CELL);
+  if (x < 0 || y < 0 || x >= g.size || y >= g.size || g.cells[y * g.size + x]) return;
+  const at = nameOf(x, y);
+  pending = {id: g.id, moves: g.moves, at, since: Date.now()};
+  render();
+  if (!await act("move", {id: g.id, at})) { pending = null; render(); }
+});
+
+$("start").addEventListener("click", () => {
+  const g = view && view.game;
+  if (g && !g.over && !confirm("这一局还没下完，收掉重新开一局？")) return;
+  pending = null;
+  act("start", {kind: $("kind").value, first: $("first").value});
+});
+
+$("resign").addEventListener("click", () => {
+  const g = view && view.game;
+  if (g && !g.over && confirm("认输？")) act("resign", {id: g.id});
+});
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+name: dfy-codex
+x-service: &service
+  image: dfy-codex-service:0.178.0
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  pids_limit: 128
+  restart: unless-stopped
+services:
+  gate:
+    <<: *service
+    command: ["/codex_gate.py"]
+    networks: [limited, outbound]
+    mem_limit: 128m
+  worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: codex_service.Dockerfile
+    command: ["/codex_worker.py"]
+    networks: [limited]
+    depends_on: [gate]
+    mem_limit: 1g
+    tmpfs:
+      - /jobs:rw,noexec,nosuid,nodev,size=320m,uid=10009,gid=10001,mode=0700
+    volumes:
+      - auth:/auth
+      - ipc:/ipc
+networks:
+  limited:
+    internal: true
+  outbound:
+volumes:
+  auth:
+    name: dfy_codex_auth
+    external: true
+  ipc:
+    name: dfy_codex_ipc

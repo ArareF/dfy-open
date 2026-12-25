@@ -1,0 +1,9 @@
+# Godot 缓存与导出产物
+.godot/
+/android/
+build/
+
+# 耳朵（本机听写）的环境，不进仓库
+/ears/.venv/
+/ears/.tmp/
+/ears/.models/

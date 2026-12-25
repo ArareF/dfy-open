@@ -1,0 +1,48 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="dfy_client"
+config/description="dfy 桌宠客户端"
+run/main_scene="res://src/app/main.tscn"
+run/main_scene.android="res://src/eye/phone.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/low_processor_mode=true
+run/max_fps.windows=30
+run/flush_stdout_on_print=true
+boot_splash/show_image.android=false
+boot_splash/bg_color.android=Color(0.811765, 0.901961, 1, 1)
+
+[audio]
+
+driver/enable_input=true
+
+[display]
+
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/transparent=true
+window/per_pixel_transparency/allowed=true
+window/subwindows/embed_subwindows=false
+window/size/transparent.android=false
+window/handheld/orientation=6
+
+[internationalization]
+
+locale/include_text_server_data=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+viewport/transparent_background=true
+viewport/transparent_background.android=false
+textures/vram_compression/import_etc2_astc=true

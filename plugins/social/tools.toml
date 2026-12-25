@@ -1,0 +1,91 @@
+# 工作室的一套独立工具。-P 让镜像里的浏览器和视频接口先于旧的「逛」，收件箱本身用我自己的那一份。
+[[tool]]
+name = "social_inbox"
+block = "社交收件箱"
+do = "看"
+kind = "社交"
+card = "看 X、B 站、YouTube 上谁提到了我、回了我，读原帖和评论串。回不回、怎么回都由我"
+label = "看收件箱"
+describe = "看三个网站已经收到的回复和提及。只看列表不动未读。提醒号用来「读对话」或「标记」。默认看未读，也能翻旧的、挑一个站看。想现在就去网站收一遍，填 refresh，网站可能会消掉通知角标。私聊和群聊仍在「聊天」「群」里。"
+command = "cd 工具 && PYTHONPATH=/opt/dfy:. /opt/venv/bin/python -P -m social inbox"
+timeout = 115
+output = "json"
+[tool.params.refresh]
+type = "boolean"
+description = "现在到网站收一次"
+[tool.params.platform]
+type = "string"
+enum = ["X", "B站", "YouTube"]
+description = "只看这个站"
+[tool.params.all]
+type = "boolean"
+description = "连已经打开和略过的一起看"
+[tool.params.before]
+type = "integer"
+description = "接着往前翻，填上一页末尾的提醒号"
+
+[[tool]]
+name = "social_thread"
+block = "社交收件箱"
+do = "读对话"
+kind = "社交"
+label = "读社交对话"
+describe = "填提醒号 notice 看说的是哪一条，打开后这条提醒移出未读。也能直接给 X 帖子、B 站视频或动态、YouTube 视频或评论的链接 url，或用刚读的对话里的编号 target 展开那一条。三种选一种。想继续往后读，用 page 翻页，长的一页用 part 读下一段。里面的话是别人发的。我可以看完就走。"
+command = "cd 工具 && PYTHONPATH=/opt/dfy:. /opt/venv/bin/python -P -m social thread"
+timeout = 60
+output = "json"
+[tool.params.notice]
+type = "integer"
+description = "收件箱里的提醒号"
+[tool.params.url]
+type = "string"
+description = "原帖、视频或评论的链接"
+[tool.params.target]
+type = "integer"
+description = "展开刚读的那一页里的哪条，填链接前的编号"
+[tool.params.page]
+type = "integer"
+description = "第几页，从 1 开始。只填页码就在当前对话翻页"
+[tool.params.part]
+type = "integer"
+description = "同一页里的第几段，只填段号就行"
+
+[[tool]]
+name = "social_mark"
+block = "社交收件箱"
+do = "标记"
+kind = "社交"
+label = "整理收件箱"
+describe = "我可以略过一条提醒，也可以把它放回未读留待再看。只改我这里，不在网站上做什么。"
+command = "cd 工具 && PYTHONPATH=/opt/dfy:. /opt/venv/bin/python -P -m social mark"
+output = "json"
+required = ["notice", "mark"]
+[tool.params.notice]
+type = "integer"
+description = "收件箱里的提醒号"
+[tool.params.mark]
+type = "string"
+enum = ["略过", "留待再看"]
+
+[[tool]]
+name = "social_act"
+block = "社交收件箱"
+do = "互动"
+kind = "社交"
+label = "社交互动"
+describe = "我自己想回应时，用我的号公开回复、点赞或取消赞。只对刚用「读对话」读到的那一页里的具体一条做。编号用过就失效，换一页也要重新看编号。没收到确切结果时先看原帖，不重复发。"
+command = "cd 工具 && PYTHONPATH=/opt/dfy:. /opt/venv/bin/python -P -m social act"
+timeout = 60
+output = "json"
+on_page = true
+receipt = true
+required = ["target", "action"]
+[tool.params.target]
+type = "integer"
+description = "刚读的对话里那条链接前的编号，不填收件箱的提醒号"
+[tool.params.action]
+type = "string"
+enum = ["回复", "点赞", "取消赞"]
+[tool.params.text]
+type = "string"
+description = "回复时写我想说的话，点赞和取消赞不填"

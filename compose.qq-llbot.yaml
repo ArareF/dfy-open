@@ -1,0 +1,131 @@
+# 备用的 QQ 协议端（怎么切见 docs/部署.md）：有头完整 Linux QQ（PMHQ）+ LuckyLilliaBot（LLBot）。
+# 与 compose.yaml 中现役零冻结的 SnowLuma（profile: qq）完全隔离，互不干扰：
+#
+# 1. 隔离试号（建议先用备用小号验风控）：
+#    docker compose -f compose.yaml -f compose.qq-llbot.yaml --profile qq-llbot up -d --build qq_pmhq qq_llbot
+#    扫码：ssh -L 6082:127.0.0.1:6082 -L 3080:127.0.0.1:3080 user@服务器
+#      - http://127.0.0.1:6082/ （noVNC 完整 QQ 桌面扫码）
+#      - http://127.0.0.1:3080/ （LLBot WebUI）
+#    探针：docker compose -f compose.yaml -f compose.qq-llbot.yaml --profile qq-llbot run --rm qq_llbot_probe python scripts/qq_probe.py info
+#
+# 2. 正式接管（SnowLuma 被强制淘汰或新端验完风控后）：
+#    - 停掉旧 qq：docker compose --profile qq stop qq
+#    - .env 里设 DFY_QQ_URL=ws://qq_llbot:3001（并切 COMPOSE_PROFILES=qq-llbot）
+#    - 重建身体：docker compose -f compose.yaml -f compose.qq-llbot.yaml up -d body
+
+x-short-logs: &short-logs
+  driver: json-file
+  options:
+    max-size: 1m
+    max-file: "2"
+
+services:
+  # 底层真实 Linux QQ + PMHQ 纯内存 Hook：
+  # - 强制 ENABLE_HEADLESS=false（有头完整 GUI + Xvfb + noVNC，绝不跑无头模式）
+  # - 收敛权限：不给 privileged: true，仅给与 SnowLuma 同级的 SYS_PTRACE + seccomp=unconfined + 防火墙所需 caps
+  # - 固定 hostname / MAC / machine-id，独立持久化目录 /srv/dfy/qq/llbot（不碰现役 /srv/dfy/qq/sl）
+  qq_pmhq:
+    profiles: [qq-llbot]
+    restart: unless-stopped
+    init: true
+    build:
+      context: .
+      dockerfile: deploy/qq/llbot/pmhq.Dockerfile
+      args:
+        PMHQ_IMAGE: ${DFY_QQ_PMHQ_IMAGE:-linyuchen/pmhq:latest}
+    image: dfy-qq-pmhq:latest
+    security_opt: ["seccomp=unconfined"]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, KILL, CHOWN, DAC_OVERRIDE, FOWNER, SYS_PTRACE]
+    environment:
+      DFY_ROLE: qq_pmhq
+      DFY_UID: "10004"
+      DFY_QQ_PMHQ_SUBNET: ${DFY_QQ_PMHQ_SUBNET:-10.250.4.0/24}
+      ENABLE_HEADLESS: "false"
+      RUST_LOG: error
+      PMHQ_ORIG_CMD: ${DFY_QQ_PMHQ_CMD:-}
+    dns: [1.1.1.1, 8.8.8.8]
+    hostname: qq-pc
+    volumes:
+      - ${DFY_QQ_LLBOT_DIR:-/srv/dfy/qq/llbot}/qq:/root/.config/QQ
+    networks:
+      qq_pmhq_net:
+        mac_address: "02:00:00:00:01:01"
+      qq_egress:
+        mac_address: "02:00:00:00:01:02"
+    ports:
+      - "127.0.0.1:6082:6080"  # noVNC 完整 QQ 桌面（仅宿主机本机，SSH 转发扫码）
+    shm_size: 1g
+    mem_limit: 2g
+    cpus: 1.5
+    pids_limit: 1024
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "5", "http://127.0.0.1:13000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    logging: *short-logs
+
+  # 协议桥（LLBot）：不碰 ptrace、保留 no-new-privileges、不关 seccomp；只向 qq_inner 暴露 :3001
+  qq_llbot:
+    profiles: [qq-llbot]
+    restart: unless-stopped
+    init: true
+    build:
+      context: .
+      dockerfile: deploy/qq/llbot/llbot.Dockerfile
+      args:
+        LLBOT_IMAGE: ${DFY_QQ_LLBOT_IMAGE:-linyuchen/llbot:latest}
+    image: dfy-qq-llbot:latest
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID, SETPCAP, KILL, CHOWN, DAC_OVERRIDE, FOWNER]
+    environment:
+      DFY_ROLE: qq_llbot
+      DFY_UID: "10004"
+      DFY_QQ_SUBNET: ${DFY_QQ_SUBNET:-10.250.2.0/24}
+      DFY_QQ_PMHQ_SUBNET: ${DFY_QQ_PMHQ_SUBNET:-10.250.4.0/24}
+      PMHQ_HOST: qq_pmhq
+      PMHQ_PORT: "13000"
+      DFY_QQ_TOKEN: ${DFY_QQ_TOKEN:-}
+      DFY_QQ_ACCOUNT: ${DFY_QQ_ACCOUNT:-}
+      LLBOT_ORIG_CMD: ${DFY_QQ_LLBOT_CMD:-}
+    dns: [1.1.1.1, 8.8.8.8]
+    volumes:
+      - ${DFY_QQ_LLBOT_DIR:-/srv/dfy/qq/llbot}/config:/app/llbot/config
+    depends_on:
+      qq_pmhq:
+        condition: service_healthy
+    networks: [qq_inner, qq_pmhq_net, qq_egress]
+    ports:
+      - "127.0.0.1:3080:3080"  # LLBot WebUI（仅宿主机本机，SSH 转发看）
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    logging: *short-logs
+
+  # 逃生舱独立试号脚本：连 ws://qq_llbot:3001，不碰现役 SnowLuma 与身体数据
+  qq_llbot_probe:
+    profiles: [qq-llbot]
+    image: dfy-body:latest
+    user: "10001:10001"
+    entrypoint: []
+    command: ["python", "scripts/qq_probe.py", "--help"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DFY_QQ_TOKEN: ${DFY_QQ_TOKEN:-}
+      DFY_QQ_URL: ws://qq_llbot:3001
+      PYTHONIOENCODING: utf-8
+    networks: [qq_inner, egress]
+    logging: *short-logs
+
+networks:
+  qq_pmhq_net:  # qq_llbot ↔ qq_pmhq（身体连不到 pmhq）
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DFY_QQ_PMHQ_SUBNET:-10.250.4.0/24}

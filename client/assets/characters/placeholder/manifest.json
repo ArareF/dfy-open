@@ -1,0 +1,26 @@
+{
+  "name": "占位",
+  "driver": "frame",
+  "face_size": [200, 140],
+  "face_anchor": [256, 250],
+  "states": {
+    "awake": {"anim": "states/awake", "fps": 2, "face": [[256, 250], [256, 254]]},
+    "asleep": {"anim": "states/asleep", "face": false},
+    "disconnected": {"anim": "states/disconnected", "face": false}
+  },
+  "expression": [
+    {"name": "平常", "anim": "expression/normal", "fps": 4},
+    {"name": "开心", "anim": "expression/happy"},
+    {"name": "惊讶", "anim": "expression/surprised"}
+  ],
+  "motion": [
+    {"name": "点头", "anim": "motion/nod", "fps": 8, "face": [[256, 250], [256, 264], [256, 274], [256, 260]]},
+    {"name": "歪头", "anim": "motion/tilt", "fps": 6, "face": [[256, 250], [272, 255], [282, 258]]}
+  ],
+  "reaction": [
+    {"name": "抬头", "anim": "reaction/look_up", "face": [256, 232]}
+  ],
+  "pose": [
+    {"name": "躲到角落", "about": "缩成一团躲起来", "anim": "pose/hide_corner", "face": false}
+  ]
+}

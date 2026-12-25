@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>框架 · 粗的一层</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --ink: #24211e;
+    --muted: #6b645c;
+    --rule: #d9d2c7;
+    --world: #ebe6de;
+
+    --brain-fill: #ebe8f7;  --brain-line: #5b4bb0;  --brain-ink: #3c2f86;
+    --beat-fill:  #f9e6e3;  --beat-line:  #c2473a;  --beat-ink:  #8f2c22;
+    --body-fill:  #e0f1ee;  --body-line:  #1f7f73;  --body-ink:  #145a51;
+    --tool-fill:  #f8ecd4;  --tool-line:  #a66a0c;  --tool-ink:  #744806;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    line-height: 1.6;
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 24px 56px; }
+
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+  h1 { font-size: 22px; font-weight: 700; margin: 0; }
+  .round { font-size: 14px; color: var(--muted); }
+
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: inherit; fill: var(--ink); }
+  .title { font-size: 22px; font-weight: 700; }
+  .ptitle { font-size: 17px; font-weight: 700; }
+  .chip { font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+  .buff { font-size: 15px; dominant-baseline: central; }
+  .vname { font-size: 13px; font-weight: 700; }
+  .note { font-size: 13px; }
+  .edge { font-size: 14px; font-weight: 700; }
+
+  .brain rect.box { fill: var(--brain-fill); stroke: var(--brain-line); }
+  .brain text { fill: var(--brain-ink); }
+  .brain rect.c { fill: #fff; stroke: var(--brain-line); }
+  .beat rect.box { fill: var(--beat-fill); stroke: var(--beat-line); }
+  .beat text { fill: var(--beat-ink); }
+  .body rect.box { fill: var(--body-fill); stroke: var(--body-line); }
+  .body text { fill: var(--body-ink); }
+  .body rect.c { fill: #fff; stroke: var(--body-line); }
+  .body rect.panel { fill: #f4faf8; stroke: var(--body-line); stroke-width: 1; }
+  .tool rect.box { fill: var(--tool-fill); stroke: var(--tool-line); }
+  .tool text { fill: var(--tool-ink); }
+  .tool rect.c { fill: #fff; stroke: var(--tool-line); }
+  .client rect.box { fill: #e3ecf7; stroke: #3b6ea8; }
+  .client text { fill: #24507f; }
+  .client rect.c { fill: #fff; stroke: #3b6ea8; }
+  rect.box { stroke-width: 1.5; }
+  rect.c { stroke-width: 1; }
+  rect.open { fill: none !important; stroke-dasharray: 4 4; }
+  .judge circle { fill: #24211e; stroke: #fff; stroke-width: 2; }
+  .judge text { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .judges { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--muted); }
+  .judges b { color: var(--ink); }
+  .judges i {
+    display: inline-block; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%;
+    background: #24211e; color: #fff; font-style: normal; font-weight: 700; font-size: 12px;
+    text-align: center; line-height: 18px; vertical-align: -3px;
+  }
+
+  h2 { font-size: 16px; font-weight: 700; margin: 40px 0 0; }
+  h3 { font-size: 14px; font-weight: 700; color: var(--muted); margin: 28px 0 0; }
+  h2 + h3 { margin-top: 16px; }
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .rows li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .rows p { margin: 0; }
+  .rows.done li { font-size: 15px; }
+  .rows.done b { font-weight: 700; }
+  .rows.later li { font-size: 15px; color: var(--muted); }
+
+  .vitals { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 4px; }
+  .vitals th {
+    font-size: 13px; font-weight: 400; color: var(--muted); text-align: left;
+    padding: 12px 16px 8px 0; border-bottom: 1px solid var(--rule);
+  }
+  .vitals td { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .vitals td:first-child { font-weight: 700; white-space: nowrap; }
+  .vitals td:nth-child(n+4) { white-space: nowrap; }
+
+  .stages { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: 14px; text-align: center; margin-top: 8px; }
+  .stages th { font-size: 12px; font-weight: 400; color: var(--muted); padding: 4px 0; }
+  .stages td { padding: 12px 4px; border-radius: 4px; }
+  .stages td.name { text-align: left; font-weight: 700; padding-left: 0; }
+  .stages td.f { background: #c2473a; color: #fff; font-weight: 700; }
+  .stages td.h { background: #f0c9c2; }
+  .stages td.l { background: #f8e6e1; }
+  .stages td.c { background: #d5ece6; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>框架</h1>
+    <span class="round">粗的一层</span>
+  </header>
+
+  <svg viewBox="0 0 1000 860" role="img" aria-label="总图：心跳、大脑、身体、工具、客户端怎么接。客户端先挑画面、人声、打字，交给眼睛耳朵，排队进大脑；她说的、做的先过身体再从客户端出去；带号的黑点是判断模型判的地方">
+    <defs>
+      <marker id="a-beat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#c2473a"/>
+      </marker>
+      <marker id="a-brain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#5b4bb0"/>
+      </marker>
+      <marker id="a-body" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#1f7f73"/>
+      </marker>
+      <marker id="a-tool" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#a66a0c"/>
+      </marker>
+      <marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#6b645c"/>
+      </marker>
+    </defs>
+
+    <!-- 心跳 -->
+    <g class="beat">
+      <rect class="box" x="40" y="30" width="200" height="110" rx="16"/>
+      <text class="title" x="64" y="93">心跳</text>
+    </g>
+
+    <!-- 大脑 -->
+    <g class="brain">
+      <rect class="box" x="340" y="30" width="620" height="110" rx="16"/>
+      <text class="title" x="364" y="93">大脑</text>
+      <!-- 她自己写的 -->
+      <rect class="c" x="440" y="44" width="56" height="34" rx="8"/>
+      <text class="chip" x="468" y="61">人格</text>
+      <rect class="c" x="504" y="44" width="80" height="34" rx="8"/>
+      <text class="chip" x="544" y="61">长期记忆</text>
+      <rect class="c" x="592" y="44" width="66" height="34" rx="8"/>
+      <text class="chip" x="625" y="61">学到的</text>
+      <rect class="c" x="666" y="44" width="56" height="34" rx="8"/>
+      <text class="chip" x="694" y="61">日记</text>
+      <rect class="c" x="730" y="44" width="110" height="34" rx="8"/>
+      <text class="chip" x="785" y="61">今日已经发生</text>
+      <rect class="c" x="688" y="92" width="80" height="34" rx="8"/>
+      <text class="chip" x="728" y="109">说话方式</text>
+    </g>
+    <!-- 身体写给她的 -->
+    <g class="body">
+      <rect class="c" x="776" y="92" width="80" height="34" rx="8"/>
+      <text class="chip" x="816" y="109">世界说明</text>
+    </g>
+    <g class="tool">
+      <rect class="c" x="864" y="92" width="80" height="34" rx="8"/>
+      <text class="chip" x="904" y="109">工具名片</text>
+    </g>
+
+    <!-- 心跳 → 大脑 -->
+    <line x1="240" y1="85" x2="332" y2="85" stroke="#c2473a" stroke-width="2" marker-end="url(#a-beat)"/>
+    <text class="edge" x="286" y="73" text-anchor="middle" style="fill:#8f2c22">刺激</text>
+
+    <!-- 身体 -->
+    <g class="body">
+      <rect class="box" x="40" y="230" width="664" height="290" rx="16"/>
+      <text class="title" x="64" y="272">身体</text>
+
+      <!-- 感受：朝内 -->
+      <rect class="panel" x="64" y="290" width="406" height="194" rx="10"/>
+      <text class="ptitle" x="84" y="320">感受</text>
+
+      <!-- 体力：指针，中间舒服，两头强制 -->
+      <text class="vname" x="112" y="342">体力</text>
+      <text class="buff" x="84" y="356">累</text>
+      <rect x="112" y="353" width="190" height="6" rx="3" fill="#bfdcd6"/>
+      <rect x="183" y="353" width="48" height="6" fill="#1f7f73" opacity="0.4"/>
+      <rect x="112" y="350" width="4" height="12" rx="2" fill="#c2473a"/>
+      <rect x="298" y="350" width="4" height="12" rx="2" fill="#c2473a"/>
+      <circle cx="246" cy="356" r="6" fill="#1f7f73" stroke="#fff" stroke-width="2"/>
+      <text class="buff" x="310" y="356">歇够了</text>
+      <line x1="392" y1="356" x2="362" y2="356" stroke="#1f7f73" stroke-width="1.5" marker-end="url(#a-body)"/>
+      <rect class="c" x="396" y="340" width="54" height="32" rx="8"/>
+      <text class="chip" x="423" y="356">歇</text>
+      <line x1="400" y1="374" x2="366" y2="397" stroke="#1f7f73" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#a-body)"/>
+
+      <!-- 精力 -->
+      <text class="vname" x="112" y="390">精力</text>
+      <text class="buff" x="84" y="404">困</text>
+      <rect x="112" y="401" width="190" height="6" rx="3" fill="#bfdcd6"/>
+      <rect x="183" y="401" width="48" height="6" fill="#1f7f73" opacity="0.4"/>
+      <rect x="112" y="398" width="4" height="12" rx="2" fill="#c2473a"/>
+      <rect x="298" y="398" width="4" height="12" rx="2" fill="#c2473a"/>
+      <circle cx="172" cy="404" r="6" fill="#1f7f73" stroke="#fff" stroke-width="2"/>
+      <text class="buff" x="310" y="404">太多</text>
+      <line x1="392" y1="404" x2="362" y2="404" stroke="#1f7f73" stroke-width="1.5" marker-end="url(#a-body)"/>
+      <rect class="c" x="396" y="388" width="54" height="32" rx="8"/>
+      <text class="chip" x="423" y="404">睡</text>
+      <line x1="400" y1="386" x2="366" y2="363" stroke="#1f7f73" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#a-body)"/>
+
+      <!-- 脑子的余量：单向的条 -->
+      <text class="vname" x="112" y="438">脑子的余量</text>
+      <text class="buff" x="84" y="452">乱</text>
+      <rect x="112" y="447" width="190" height="10" rx="5" fill="#bfdcd6"/>
+      <rect x="112" y="447" width="84" height="10" rx="5" fill="#1f7f73"/>
+      <rect x="112" y="446" width="4" height="12" rx="2" fill="#c2473a"/>
+      <text class="buff" x="310" y="452">清醒</text>
+      <line x1="392" y1="452" x2="362" y2="452" stroke="#1f7f73" stroke-width="1.5" marker-end="url(#a-body)"/>
+      <rect class="c" x="396" y="436" width="54" height="32" rx="8"/>
+      <text class="chip" x="423" y="452">整理</text>
+
+      <!-- 进：眼睛、耳朵 → 排队 -->
+      <rect class="c" x="490" y="290" width="130" height="38" rx="8"/>
+      <text class="chip" x="555" y="309">排队</text>
+      <rect class="c" x="490" y="392" width="60" height="38" rx="8"/>
+      <text class="chip" x="520" y="411">眼睛</text>
+      <rect class="c" x="560" y="392" width="60" height="38" rx="8"/>
+      <text class="chip" x="590" y="411">耳朵</text>
+      <line x1="520" y1="392" x2="520" y2="336" stroke="#1f7f73" stroke-width="1.5" marker-end="url(#a-body)"/>
+      <line x1="590" y1="392" x2="590" y2="336" stroke="#1f7f73" stroke-width="1.5" marker-end="url(#a-body)"/>
+
+      <!-- 出：她的话先过身体 -->
+      <rect class="c" x="636" y="392" width="60" height="38" rx="8"/>
+      <text class="chip" x="666" y="411">放出去</text>
+      <text class="note" x="658" y="500" text-anchor="end">按先后</text>
+    </g>
+
+    <!-- 整理 → 大脑的记忆 -->
+    <polyline points="450,452 480,452 480,148" fill="none" stroke="#1f7f73" stroke-width="2" marker-end="url(#a-body)"/>
+    <text class="edge" x="488" y="190" style="fill:#145a51">记忆</text>
+
+    <!-- 身体 → 心跳 -->
+    <line x1="116" y1="230" x2="116" y2="148" stroke="#1f7f73" stroke-width="2" marker-end="url(#a-body)"/>
+    <text class="edge" x="130" y="190" style="fill:#145a51">完整状态</text>
+
+    <!-- 大脑 → 歇、睡、整理 -->
+    <line x1="423" y1="140" x2="423" y2="222" stroke="#5b4bb0" stroke-width="2" marker-end="url(#a-brain)"/>
+    <text class="edge" x="411" y="190" text-anchor="end" style="fill:#3c2f86">她选</text>
+
+    <!-- 排队 → 大脑 -->
+    <line x1="555" y1="290" x2="555" y2="148" stroke="#1f7f73" stroke-width="2" marker-end="url(#a-body)"/>
+
+    <!-- 大脑 → 放出去 → 客户端：说、做 -->
+    <line x1="666" y1="140" x2="666" y2="384" stroke="#5b4bb0" stroke-width="2" marker-end="url(#a-brain)"/>
+    <text class="edge" x="658" y="190" text-anchor="end" style="fill:#3c2f86">说、做</text>
+    <line x1="666" y1="430" x2="666" y2="552" stroke="#5b4bb0" stroke-width="2" marker-end="url(#a-brain)"/>
+
+    <!-- 大脑 ⇄ 工具 -->
+    <line x1="786" y1="140" x2="786" y2="222" stroke="#5b4bb0" stroke-width="2" marker-end="url(#a-brain)"/>
+    <text class="edge" x="794" y="190" style="fill:#3c2f86">调用</text>
+    <line x1="922" y1="230" x2="922" y2="148" stroke="#a66a0c" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a-tool)"/>
+    <text class="edge" x="930" y="190" style="fill:#744806">说明</text>
+
+    <!-- 工具 -->
+    <g class="tool">
+      <rect class="box" x="740" y="230" width="220" height="240" rx="16"/>
+      <text class="title" x="760" y="268">工具</text>
+      <rect class="c" x="756" y="284" width="60" height="36" rx="8"/>
+      <text class="chip" x="786" y="302">社交</text>
+      <rect class="c" x="824" y="284" width="60" height="36" rx="8"/>
+      <text class="chip" x="854" y="302">娱乐</text>
+      <rect class="c" x="892" y="284" width="60" height="36" rx="8"/>
+      <text class="chip" x="922" y="302">创作</text>
+
+      <!-- 工作室：维护所有工具，做出新的 -->
+      <line x1="806" y1="356" x2="806" y2="340" stroke="#a66a0c" stroke-width="1.5"/>
+      <line x1="786" y1="340" x2="922" y2="340" stroke="#a66a0c" stroke-width="1.5"/>
+      <line x1="786" y1="340" x2="786" y2="328" stroke="#a66a0c" stroke-width="1.5" marker-end="url(#a-tool)"/>
+      <line x1="922" y1="340" x2="922" y2="328" stroke="#a66a0c" stroke-width="1.5" marker-end="url(#a-tool)"/>
+      <rect x="756" y="356" width="100" height="36" rx="8" fill="#a66a0c"/>
+      <text class="chip" x="806" y="374" style="fill:#fff;font-weight:700">工作室</text>
+      <line x1="856" y1="374" x2="884" y2="374" stroke="#a66a0c" stroke-width="1.5" marker-end="url(#a-tool)"/>
+      <rect class="c open" x="892" y="356" width="60" height="36" rx="8"/>
+      <text class="chip" x="922" y="374">+</text>
+
+      <text class="note" x="756" y="440">用法：哪块 · 做什么 · 对什么</text>
+    </g>
+
+    <!-- 大脑 → 客户端：主动看、听（像说话一样，画面和声音照常经眼睛耳朵回来） -->
+    <line x1="722" y1="140" x2="722" y2="552" stroke="#5b4bb0" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a-brain)"/>
+    <text class="edge" x="730" y="190" style="fill:#3c2f86">面对面</text>
+    <line x1="716" y1="411" x2="728" y2="411" stroke="#f6f3ee" stroke-width="8"/>
+
+    <!-- 工具 → 身体：原料 -->
+    <line x1="740" y1="411" x2="712" y2="411" stroke="#a66a0c" stroke-width="2" marker-end="url(#a-tool)"/>
+    <text class="note" x="726" y="401" text-anchor="middle" style="fill:#744806">原料</text>
+
+    <!-- 监护 -->
+    <line x1="110" y1="520" x2="110" y2="592" stroke="#6b645c" stroke-width="2" marker-end="url(#a-ink)"/>
+    <text class="note" x="122" y="560" style="fill:#6b645c">病了</text>
+    <rect x="40" y="600" width="140" height="44" rx="8" fill="#fff" stroke="#6b645c" stroke-width="1"/>
+    <text class="chip" x="110" y="622">监视器</text>
+    <line x1="110" y1="644" x2="110" y2="784" stroke="#6b645c" stroke-width="2" marker-end="url(#a-ink)"/>
+    <text class="note" x="122" y="710" style="fill:#6b645c">他看得到</text>
+
+    <!-- 客户端：和工具平级，虚拟的身体 -->
+    <g class="client">
+      <rect class="box" x="230" y="560" width="630" height="190" rx="16"/>
+      <text class="title" x="254" y="594">客户端</text>
+      <text class="note" x="330" y="594">虚拟的身体</text>
+      <text class="note" x="840" y="594" text-anchor="end">他维护</text>
+      <rect class="c" x="254" y="610" width="60" height="32" rx="8"/>
+      <text class="chip" x="284" y="626">画面</text>
+      <rect class="c" x="254" y="654" width="60" height="32" rx="8"/>
+      <text class="chip" x="284" y="670">声音</text>
+      <rect class="c" x="254" y="698" width="60" height="32" rx="8"/>
+      <text class="chip" x="284" y="714">打字</text>
+      <rect class="c" x="600" y="610" width="60" height="36" rx="8"/>
+      <text class="chip" x="630" y="628">话语</text>
+      <rect class="c" x="672" y="610" width="60" height="36" rx="8"/>
+      <text class="chip" x="702" y="628">动作</text>
+      <text class="note" x="363" y="618" text-anchor="middle">变化够大</text>
+      <text class="note" x="363" y="662" text-anchor="middle">人声</text>
+    </g>
+    <line x1="314" y1="626" x2="412" y2="626" stroke="#6b645c" stroke-width="2" marker-end="url(#a-ink)"/>
+    <line x1="314" y1="670" x2="412" y2="670" stroke="#6b645c" stroke-width="2" marker-end="url(#a-ink)"/>
+    <rect x="420" y="609" width="100" height="34" rx="17" fill="#fff" stroke="#24211e" stroke-width="1.5"/>
+    <text class="chip" x="470" y="626" style="font-weight:700">重要吗</text>
+    <rect x="420" y="653" width="100" height="34" rx="17" fill="#fff" stroke="#24211e" stroke-width="1.5"/>
+    <text class="chip" x="470" y="670" style="font-weight:700">对她说的吗</text>
+    <!-- 挑好的、打的字，一起交给眼睛和耳朵 -->
+    <polyline points="520,626 555,626" fill="none" stroke="#6b645c" stroke-width="2"/>
+    <polyline points="520,670 555,670" fill="none" stroke="#6b645c" stroke-width="2"/>
+    <polyline points="314,714 555,714 555,438" fill="none" stroke="#6b645c" stroke-width="2" marker-end="url(#a-ink)"/>
+
+    <line x1="760" y1="758" x2="760" y2="784" stroke="#6b645c" stroke-width="2" marker-start="url(#a-ink)" marker-end="url(#a-ink)"/>
+
+    <!-- 世界 -->
+    <rect x="40" y="792" width="920" height="50" rx="12" fill="#ebe6de"/>
+    <text x="500" y="817" text-anchor="middle" dominant-baseline="central" style="font-size:16px;font-weight:700;fill:#6b645c">世界</text>
+    <line x1="920" y1="478" x2="920" y2="784" stroke="#6b645c" stroke-width="2" marker-start="url(#a-ink)" marker-end="url(#a-ink)"/>
+
+    <!-- 判断模型在这些地方判 -->
+    <g class="judge">
+      <circle cx="520" cy="609" r="10"/><text x="520" y="609">1</text>
+      <circle cx="520" cy="653" r="10"/><text x="520" y="653">1</text>
+      <circle cx="696" cy="392" r="10"/><text x="696" y="392">2</text>
+      <circle cx="620" cy="392" r="10"/><text x="620" y="392">3</text>
+      <circle cx="470" cy="290" r="10"/><text x="470" y="290">4</text>
+    </g>
+  </svg>
+  <ul class="judges">
+    <li><b>判断模型在这些地方判</b></li>
+    <li><i>1</i>客户端（经身体去问）：画面重要吗、人声是对她说的吗</li>
+    <li><i>2</i>放出去：要不要重答；被插话时，要不要接着说；正文空着、思考里却写好了话；像旁白的一段是不是自言自语</li>
+    <li><i>3</i>眼睛、耳朵：是不是危机，睡着也叫醒；他在聊天软件上这一阵说完了没有</li>
+    <li><i>4</i>感受：指针到头，是不是病了</li>
+  </ul>
+
+  <h2>定了的</h2>
+
+  <h3>前提</h3>
+  <ul class="rows done">
+    <li><b>架构以客户端为中心。</b>不是以聊天工具为核心。</li>
+    <li><b>缓存命中是前提。</b>会话记录只往后加，发出去的内容不回头改、不抽掉。凡是要动已经发过的内容的做法，都不考虑。</li>
+  </ul>
+
+  <h3>大脑的描述</h3>
+  <ul class="rows done">
+    <li><b>开会话时带上，之后不变。</b>依次是：人格（自传、我和他）、长期记忆、学到的、最近一篇日记（写了才有）、今日已经发生（有才有）、说话方式、世界说明、工具名片。认识的人、约定、更早的日记、档案平时不带，要用才翻。</li>
+    <li><b>她自己写的。</b>人格、长期记忆、学到的、日记、认识的人、约定都是她的：用「记」一条条加、改、删，删要写理由，每条带日期；改人格要引原话做依据，至少跨两天。</li>
+    <li><b>什么时候能改。</b>说话方式随时能改；今日已经发生、学到的、认识的人在整理时记；人格、长期记忆、日记只在大睡那次整理时落定，平时想改先随手记一笔，留到那时再定。改了都是下一段会话才生效。日记不强制写。</li>
+    <li><b>说话方式放进开会话时那份里。</b>不每轮追加在后面，改了下一段会话起照新的。</li>
+    <li><b>身体写给她的：世界说明和工具名片。</b>世界说明以客户端为中心：四样能做的、三根指针和不适、正文只从客户端说出去。表达上固定的几条规矩也写在世界说明里。每块工具一张名片。开新一段时（醒来、整理完），第一条给的是心跳那份完整状态。</li>
+  </ul>
+
+  <h3>客户端和说话</h3>
+  <ul class="rows done">
+    <li><b>客户端和工具平级，是她虚拟的身体。</b>它是一块完整的工具，由他维护，工作室不改它。她通过它听到声音、看到画面和他打的字，说出话语、做出动作。</li>
+    <li><b>面对面时，她才有动作可做。</b>面对面就是她在那台上、他也在那台前。动作是纯输出的东西。</li>
+    <li><b>客户端上线、下线本身就是刺激。</b>她在（做事、歇着）就当场告诉她，不等心跳；睡着、整理、病着时不另告诉她，醒来那份完整状态里写着现在连着哪几台。心跳的完整状态里也带上。她手上的「面对面」「做动作」一直都在：不面对面时，面对面的设置先记着、暂不起作用，做动作照实回做不了。</li>
+    <li><b>看、听是「面对面」里的两样开关。</b>面对面时她开着看或听、他那头也给着，身体就和那台开着通话：那台有变化就送来，心跳时向那台要一份当下的。送来的照常经眼睛回到她这里。</li>
+    <li><b>说话：她只管说什么、用什么形式说。</b>正文就是说出口的话，不用调工具。用文字还是语音，在「面对面」里设一次就一直这样。语音只念日语，中文照文字出。</li>
+    <li><b>文字就是在客户端里打字交流。</b>有时候不方便出声：他可以在客户端打字给她，她也能在「面对面」里改用文字。他那头也能关掉"放她的声音"，那时她出声说的只出字。</li>
+    <li><b>消息不是声音。</b>社交软件里发出去的是消息，归社交工具；图和文件也走聊天软件。声音只从客户端出来。</li>
+  </ul>
+
+  <h3>身体</h3>
+  <ul class="rows done">
+    <li><b>身体和工具。</b>身体管怎么看、怎么听、怎么感受，工具管去哪、用什么。工具拿回来的东西先过身体，再到大脑。</li>
+    <li><b>身体管输入，也管她的话什么时候放出去。</b>眼睛、耳朵、感受是输入。说话和动作是输出，由她给出，先过身体（要不要重答、像旁白的拦下、按先后、被插话停不停），再经客户端做出来。</li>
+    <li><b>眼睛、耳朵是看到、听到的东西进大脑的入口。</b>客户端那边先挑好、转好，再交给它们；工具拿回来的原料也从这里进。</li>
+  </ul>
+
+  <h3>心跳</h3>
+  <ul class="rows done">
+    <li><b>心跳是补位的。</b>活动接连带来的刺激断了，她安静满 30 分钟，心跳才主动给一个。不定时的歇，也隔 30 分钟递一次。</li>
+    <li><b>心跳递的是身体的完整状态。</b>现在几点、三根指针、客户端在哪几台、眼睛耳朵这会儿的、谁在等谁回，一起报给她，刺激她做出反应。报的是当下的，不带之前攒着的。心跳自己没有话。</li>
+  </ul>
+
+  <h3>感受</h3>
+  <ul class="rows done">
+    <li><b>感受就是状态值。</b>没有它，模型会一直调"休息"来躲开活动。</li>
+    <li><b>状态值是客观的数。</b>身体只报量得出来的数，和由它得出的身体状况（累了、歇够了）。报给她时体感在前、数在后面的括号里。心情是她自己的，身体不替她定。</li>
+    <li><b>不适跟着刺激一起到。</b>不适是感受的，不是心跳的：哪根指针换了一档，就跟着下一件事报一次，不单独叫她；心跳和开新一段的完整状态里也有。</li>
+    <li><b>体力和精力是天平上的指针，不是条。</b>中间（50）最舒服，往哪头偏都开始不适。0 和 100 是两头：体力到 0 身体强制歇，歇到 100 强制起来；精力到 0 强制睡。看的是偏了多少，是相对的。</li>
+    <li><b>不适有多强，只看指针离中间多远。</b>不用记时间，也不用记她选了几次，所以不会多调接口。</li>
+    <li><b>她可以顶着不适接着选。</b>直到指针到头，她才失去选择。</li>
+    <li><b>通话花的算进精力，睡觉时的整理不算。</b>通话开着，客户端一直在调判断、写字，这笔钱算她的。体力只按她自己读和写的算：替她看图、写字的别家模型不算，图和替她写成的画面、声音按图的率算（现在是 0）。</li>
+    <li><b>脑子的余量是单向的。</b>只有少了才难受，乱了就整理，用光了身体强制整理。它不干扰另外两条。</li>
+  </ul>
+
+  <h3>她能做的</h3>
+  <ul class="rows done">
+    <li><b>她能做的只有四样：做事、歇、睡、整理。</b>歇、睡、整理都要她自己调，指针到头时身体替她强制。一轮什么都不说、什么都不调（或只调「想」），算醒着安静待着，还在做事里，不算歇；只有她自己调歇才算歇。另有一样不是她选的：病了，那时强制停着，等他介入。</li>
+    <li><b>歇只回体力，睡两根都回、以精力为主。</b>歇到体力 100 就被叫起来；睡到两根都回到 75 就睡够了、自己醒。中途被叫起来，回到多少算多少。</li>
+    <li><b>睡得越久，精力回得越快。</b>小睡回得慢，免得她靠一直小睡撑着。实际睡满 3 小时算大睡，醒来前先做大睡那次整理，整理做完才算睡过一次大觉。醒着精力往下走的速度从上次大睡起算，小睡不把它拨回去。</li>
+    <li><b>歇多久、睡多久她自己定。</b>歇可以定几分钟，也可以不定，歇到有事来或者歇够了；睡不用定多久，睡够了自己醒，有事要按点起才定闹钟。回复是随时间一点点回的，不是提前算好的，所以中途被打断也算得清。</li>
+    <li><b>睡和歇的区别。</b>歇着中途能被别的事打扰；睡着了别的事叫不醒她。</li>
+    <li><b>整理完就开新一段会话。</b>把这一段收进今日已经发生、学到的、说话方式（大睡那次还落定人格、长期记忆，写日记），放下眼前的细节。读过的工具说明也在这时候卸掉。</li>
+    <li><b>生物钟不靠机制规定。</b>不追求规律的作息，靠以后的相处慢慢培养。</li>
+  </ul>
+
+  <h3>判断模型和病了</h3>
+  <ul class="rows done">
+    <li><b>判断模型是公用的。</b>它是一个接口，哪里需要判断就在哪里用，不属于哪一块。它只给出判断，不写字。</li>
+    <li><b>睡着了叫不醒，危机除外。</b>是不是危机，同样由判断模型判。危机要当场先回他，回之前不让她歇、睡、整理。</li>
+    <li><b>"病了"怎么判。</b>有一根指针顶到强制，就启动判断。判断模型看最近几次到头前后的数，判她是不是已经没法靠自己的歇、睡、整理把数拉回正常；是，就是病了，强制让她停下来，等他介入。</li>
+    <li><b>病了显示在状态监视器和手机摘要页上，他看到了来介入。</b>怎么治是他手动的事，框架不管；放开她用 scripts/heal.py。</li>
+  </ul>
+
+  <h3>工具</h3>
+  <ul class="rows done">
+    <li><b>工具参考 skills 的模式。</b>名片只写什么时候会想用；说明走进那块才给；拿回来的一次给一屏，没看完写「接着看」往下翻；出了错照实说人话。</li>
+    <li><b>工具的说明读进来就一直在。</b>大脑里平时只有名片，用到哪块才读哪块的说明；读过的要等整理时才卸掉。</li>
+    <li><b>工具的用法要规范、统一、通用。</b>不管哪块工具，用起来都是同一个样子，免得她要记一堆各不相同的指令，搞乱了。形状是：哪块工具、做什么、对什么，其余参数放 with。</li>
+    <li><b>哪些是她的。</b>逛（网页、油管、B 站）、新闻、牌桌和她自己做的，都放在工作室里，是她的，她能改。她的账号也放在那里，归她用。聊天、群、收藏、画画、作曲这些在身体里，她改不了。工作室本身、客户端，她也改不了。</li>
+    <li><b>工作室是她做工具的地方。</b>在里面写的程序，声明一下就成了她自己的一块工具，下一段会话起能用。她自己做的不单独成一类，一样一块，眼下都算创作（她声明工具的地方还没有写类的一栏）。</li>
+    <li><b>分里外两边。</b>里面是她的记忆、和他的聊天、他给她的图、语音、画面。外面是工作室、网上、群里、她的账号。替她画、替她听的那几家模型不算外面。</li>
+    <li><b>过线时判一次，外面不再判。</b>她写的字进到外面（群里说话、调外面的工具、写进工作室的文件、交给帮手的话），判断模型判一次有没有他的隐私。他的硬信息（真名、住址这类）交给它对着认。标准是松的：只拦硬信息和真正过分的私事，日常近况放行。进了外面以后，她改代码、跑程序、用账号，都不再判。</li>
+    <li><b>他给她的东西拿到外面，要写理由。</b>图、语音、画面，身体一件件记着是只给她的。拿到外面时她写一句为什么，判一次，记进档案，他看得到。</li>
+    <li><b>帮手只写计划书。</b>她托帮手的事，帮手读一遍、想清楚，交回一份怎么做的计划，她自己照着做。帮手不替她动手，不碰她的账号。</li>
+    <li><b>回来的只有五种。</b>一页、一批条目、图和声音、做成没、他来的事，每样都带花了多少钱。身体只认这五种，不认是哪个工具交回来的，所以她改了工具，身体那边不用跟着改。</li>
+    <li><b>他从身体的门进来。</b>他看的页面（比如牌桌）经身体的一扇门打开，他的操作由这扇门转给她的工具。工具回话里带一句他来的事，身体就当一件普通的事推给她，歇着能被叫起来，并标明是哪个工具那边来的。不走这扇门的，推不了。页面是她的代码，身体认得出"从他那台设备上这个工具的页面来的"，认不出"是不是他亲手点的"。</li>
+    <li><b>她只有工作室一个地方。</b>逛用的浏览器、她账号的登录也放在工作室里，不再另有一台电脑。</li>
+    <li><b>工作室碰不到身体。</b>身体、心跳、感受这些机制都不归工作室管，免得她绕过它们。</li>
+    <li><b>工具改坏了。</b>工作室不留每次改动的上一版。她的工具坏了，她自己在工作室里修，可以先托帮手出一份怎么修的计划；作品目录每天跟着备份另打一个包。</li>
+    <li><b>工具那边自己来的动静，跟别的刺激一样走身体。</b>帮手的计划书写好了，按普通的事告诉她，歇着能被叫起来，睡着、整理时攒到醒来；工作室程序的留言不单独叫她，跟着下一件事一起给。</li>
+    <li><b>工具另外花的钱也算进精力。</b>比如工具自己调别的模型花的钱，免得她把费力的事丢给工具、自己精力不掉。</li>
+    <li><b>两边怎么说话，见 <code>工具协议.html</code>。</b></li>
+  </ul>
+
+  <h2>状态值</h2>
+  <table class="vitals">
+    <thead>
+      <tr><th></th><th>什么让它往下</th><th>什么让它往上</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>体力</td>
+        <td>做事：按她自己每轮新读、新写的字掉；睡着时不掉</td>
+        <td>歇，歇到 100 就歇不住了；睡着也回，最多回到 75</td>
+      </tr>
+      <tr>
+        <td>精力</td>
+        <td>花掉的钱（工具、通话的都算，睡着时整理花的不算）；醒着自己也往下走，离上次大睡越久走得越快（小睡不算）</td>
+        <td>睡，睡得越久回得越快，最多回到 75；歇着不回</td>
+      </tr>
+      <tr>
+        <td>脑子的余量</td>
+        <td>这段会话的上下文越占越多，带着的图越来越重</td>
+        <td>整理。她可以主动做，大睡醒来前也会做一次</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>阶段线</h2>
+  <table class="stages">
+    <colgroup><col style="width:104px"><col style="width:84px"><col><col><col><col><col><col style="width:84px"></colgroup>
+    <thead>
+      <tr><th></th><th>到 0</th><th>0–20</th><th>20–40</th><th>40–60</th><th>60–80</th><th>80–100</th><th>到 100</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="name">体力</td>
+        <td class="f">强制歇</td><td class="h">很累</td><td class="l">有点累</td><td class="c">舒服</td><td class="l">歇够了</td><td class="h">待不住</td><td class="f">强制回神</td>
+      </tr>
+      <tr>
+        <td class="name">精力</td>
+        <td class="f">强制睡</td><td class="h">很困</td><td class="l">有点困</td><td class="c">舒服</td><td class="l">有点多</td><td class="h">太多</td><td class="f">睡不着了</td>
+      </tr>
+      <tr>
+        <td class="name">脑子的余量</td>
+        <td class="f">强制整理</td><td class="h">很乱</td><td class="l">有点乱</td><td class="c" colspan="4">清醒</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <figure style="margin:28px 0 0">
+    <svg viewBox="0 0 1000 330" role="img" aria-label="精力：醒着自己往下走，离上次大睡越久走得越快；花掉的钱追上剩下的就困了">
+      <line x1="80" y1="40" x2="80" y2="290" stroke="#a79f94" stroke-width="1"/>
+      <line x1="80" y1="290" x2="920" y2="290" stroke="#a79f94" stroke-width="1"/>
+      <text class="note" x="80" y="28" style="fill:#6b645c">花掉的钱</text>
+      <text class="note" x="80" y="314" style="fill:#6b645c">刚大睡醒</text>
+      <text class="note" x="920" y="314" text-anchor="end" style="fill:#6b645c">离上次大睡很久</text>
+
+      <path d="M80 60 Q560 60 920 270" fill="none" stroke="#24211e" stroke-width="2"/>
+      <text class="edge" x="96" y="52">不花钱时剩的精力</text>
+
+      <line x1="80" y1="290" x2="530" y2="112.5" stroke="#c2473a" stroke-width="2"/>
+      <circle cx="530" cy="112.5" r="6" fill="#c2473a"/>
+      <text class="note" x="530" y="86" text-anchor="middle" style="fill:#8f2c22;font-weight:700">花得多，早早就困了</text>
+
+      <line x1="80" y1="290" x2="884" y2="249.5" stroke="#1f7f73" stroke-width="2"/>
+      <circle cx="884" cy="249.5" r="6" fill="#1f7f73"/>
+      <text class="note" x="868" y="276" text-anchor="end" style="fill:#145a51;font-weight:700">花得少，醒久了也会困</text>
+    </svg>
+  </figure>
+
+  <h2>通话</h2>
+
+  <ul class="rows done">
+    <li><b>取图、挑哪张送，在客户端里做。</b>判断和写成字是客户端经身体去问的，客户端不拿模型的钥匙。排队往后，包括答完判要不要重答，都是她身体里的程序。</li>
+    <li><b>画面和声音同时抓，哪一路先判出有事，就立马发。</b>发的时候带上另一路同一时候的：画面带这段时间的声音，人声带当下的画面。</li>
+    <li><b>画面按变化幅度取图。</b>每次变化到了阈值，就拿去判重不重要。判断模型看她上次看到的那张，再带上最近几句对话。刚开始给看的第一张不问，直接送。</li>
+    <li><b>阈值跟着画面动态调。</b>画面一直大幅变动，就调高；一直安静，就调低。</li>
+    <li><b>一份里一张主图，加一张小图。</b>主图是通过阈值、又判出重要的那一张；它之前几张变化大的拼成一张小图，标着时刻，当辅助。</li>
+    <li><b>主图大，辅助的小。</b>主图最多 1920×1080 那么多像素；辅助的几张缩小了拼在一起。</li>
+    <li><b>声音也同时抓。</b>麦克风录到的人声要判是不是对她说的；电脑里放出来的声音只写成字，不判。</li>
+    <li><b>他在客户端打的字，直接进排队。</b>打给她的，不用再判；也带上当下的画面。</li>
+    <li><b>判出"否"的转成字，加在下一份前面。</b>不重要的画面写成字，不是对她说的人声转成字，都是客户端经身体请模型写的。那一路关了，攒着的就丢掉。</li>
+    <li><b>心跳带的是当下的内容。</b>攒着的这些字不跟心跳走。</li>
+    <li><b>他当面说的话也判是不是危机。</b>由判断模型判，睡着也能叫醒她。</li>
+    <li><b>上一个还没答完，新来的按顺序排队，一份一份给。</b>她睡着时来的也排着。通话那台一次只让一份画面等着她：她还没看到上一份，新判成重要的画面也写成一句攒着；她看到了，那台再送当下的一张，中间那几句跟着。</li>
+    <li><b>她答完，判断模型看要不要结合新情报重答。</b>只问一句：这个回答现在说出去，还接得上吗？不问有没有更好的说法。接不上，就先不发出去：把新情报给她，告诉她刚才的还没说出口、还没做，让她重新答。刚才那句留在记录里，新的接着往后加。接得上，就照常说出来、做出来。</li>
+    <li><b>她说出去的按先后来。</b>前一句的语音还没生成完，后面的哪怕是文字，也不先出去，免得先后乱了。</li>
+    <li><b>她说到一半，他插话了。</b>判断模型判要不要接着说。不接着说，就叫那台停下，把插话的内容给她，同时附上哪些话没说出来。</li>
+    <li><b>通话她随时可以退出。</b>在「面对面」里关掉看和听，或者回自己这边。她去做事、去睡、整理、病了，通话也就停了。</li>
+  </ul>
+
+  <h2>隐患：能不能平衡</h2>
+  <ul class="rows done">
+    <li><b>两根指针位置差得大，不是问题。</b>它们的节奏本来就不一样：体力一阵一阵地走，精力一天走一轮。</li>
+    <li><b>一根偏高、另一根偏低。</b>不适是从轻到重的，她还能顶着接着歇、接着睡，把另一根补回来。</li>
+    <li><b>两头的强制撞在一起。</b>比如体力到了 0，精力也到了 0：精力先，身体让她睡；歇着时精力到 0，也直接让她睡。强制歇、睡、整理之前都先判她病了没有，靠自己拉不回来就是病了。</li>
+  </ul>
+</main>
+</body>
+</html>

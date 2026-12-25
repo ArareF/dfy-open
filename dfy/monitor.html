@@ -1,0 +1,1585 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dfy 生命体征</title>
+<!-- 页面不连任何外站（字体嵌在样式里）：tailnet 的主机名不带给第三方，服务器没外网也照样显示 -->
+<meta name="referrer" content="no-referrer">
+<style>
+@font-face{font-family:RH;font-weight:600 700;src:url(/pet/rounded_bold.woff) format("woff");font-display:swap}
+@font-face{font-family:RH;font-weight:800 900;src:url(/pet/rounded_heavy.woff) format("woff");font-display:swap}
+@font-face{font-family:ZMG;font-weight:400 500;src:url(data:font/woff;base64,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) format("woff")}
+@font-face{font-family:ZMG;font-weight:600 900;src:url(data:font/woff;base64,d09GRgABAAAAACGUABEAAAAANSgAAQBCAAAAAAAAAAAAAAAAAAAAAAAAAABCQVNFAAAeDAAAAIoAAADSaUJ7QkdERUYAAB6YAAAARgAAAGoBjwGOR1BPUwAAHuAAAAHkAAAGxLFmwMdHU1VCAAAgxAAAACAAAAAgRHZMdU9TLzIAAAHwAAAATQAAAGBgDQrnY21hcAAAA4QAAACgAAAA2ku1Ss1nYXNwAAAeBAAAAAgAAAAIAAAAC2dseWYAAATwAAAX0QAAJEJ/2nODaGVhZAAAAYAAAAA2AAAANiSZjRpoaGVhAAABuAAAACAAAAAkCEgDEWhtdHgAAAJAAAABQQAAAZTbIRUmbG9jYQAABCQAAADMAAAAzMVrzg9tYXhwAAAB2AAAABgAAAAgAGsAU25hbWUAABzEAAABKwAAAnQ2bkfEcG9zdAAAHfAAAAAUAAAAIP9+ABR2aGVhAAAg5AAAACIAAAAkBmIRpnZtdHgAACEIAAAAiQAAAMw7JjLnAAEAAAABAEKV+454Xw889QALA+gAAAAA2pY1aAAAAADnJhQX/77/OQP/Az0AAQAGAAIAAAAAAAB4nGNgZGBg6fj3gIGB+cX/ff8fM/9nYGRABakAxHsIXnicY2BkYGBIZQhiYGUAARAPBQAAE2wAv3icY2BhPse0h4GVgYGpiymCgYHBG0IzxjGIMCoyIIEGBgZmBgYGBRg/ytVPkUGBQUFxMnPB/w4GBpYORpAcI0iO8SHTHrBaZgAW1gtVAAAAeJwtkM9K1FEAhb9zblTO0hny32CKVxwYRqH6KVgXnDYX2slgtUzxAWw2LQYGfAJduIla2BMotk96gLa1isTVlCAuRIgCZQYXh49zOGdzQgu8y6i7ZO8T/YnsF2Qvkv2B6M9kiewyFW+QvUwOd8g+JvsH0e9uuU32Fk+9StV7JHcYCc+ZcJsFt6l5megH1LxE0hnRS0QPEfWWimeILpN0nySuv+gfiTNSGCb1c48N+qm/UZekb8xrm4pLFPrLtA+Y9BiPdMmEjqjqiobeY32lqlMmdU5J35nVBXXtU9J/GvrFiEyhOsWA4xSaJeuCub73XRb9kugp5tVhTR3qarOmNg2d0HSZZuhd//ZPmtqhph02dcgK56xoFPpfhBbroUU3tNj0G4qBXvMs3KMRenoVejy55ePwkOiPRP6QbwC1V0byAAAAeJxtyj9KgnEcwOHHfyfwHRp/nqBw04K0Ikto0ooUM+sWEUEXiKDDCE1NXqFNHN3ME3yFF3Hys3yWB0WUkCkp5C+bIUnKONTQMjA0Mvbqzbupv5SlZu07IpdHmtpbMdmJamrUvnJRIX7jP1axjp9Yxjw+42NxvDhAQcKJ/dVx61xPx52RF33Xui7da7lx6krbmaEHAxeeTTwae9oAq40s8wAAAAAAKwBfAJ8AwwDmAQYBSQFvAYEBpwHVAewCGQJAAnIClwLhAxEDXgN4A54DwwP4BCYESARuBMcE/AUxBWYFnwXMBhMGOgZcBpEGvgbQBw0HNQdhB5cHzgf1CD4IbAiWCLsI7wkhCVUJegmrCcgKAwpOCngKtwr8CyULbwu0C8oL9gwcDFgMfQzBDNcNCQ1XDXANnA3IDfYOJA48DlQObA6EDqIOwQ7wDwsPCw9uD48Pug/aD/4QIhBWEKYQyhDuERIRNhGrEg0SIXichVp5nBxVnX/v9XT1TPf0WVdf1Uf1fZ9V1T2v50wyZ8h9n8zkIHcCwxFYQAmHSKK7kgXxIy74YRHdVfjoIiAM2Y9BjVHgE49wiMqyxAsJspCggtO9n1fVPZkJcfeP6aqeqfrdv+/veAMQcAKArkdTgCV3JTGq0HKpVORpjgqFxFgsaKBCdEk3JnCm/7bm2/PWN028QOessfr7MWvu8PHLRQEtTaenHxPEzN69GaiHdgB0YAgAtBRNAQfwgDChK9nLpVKRYxnKwJHPUKxUlKVyNBSSWjc3K8qfVh1QkvLI1duOPapIPdlHH8hmC5kvKWiRsn5V91KLcXxofMPuXKlQ2FNMp9MAgnDjXbQbvQjiAOjFaFQqy3KpyPEcZTBQ0Vg0GhIpimU4rlRUZJnnOc5AUXDP5ntWrLhn89B1acbC6M15xj0v0bOpVNrUs1hhkjRi7XT6oG3dw/sPPLy+nOMynbr2Ntrt6Z28bOFkr0RTHciY4/JlAJCq501oClgAP0tLouAsDQ9h/JWdX1i+/As7923bc/31e7ZhNIgX3X/15P2Ld9907XU3AqjSiaIpzQeESrDIMqEgO/tyCGO4CeP6L6AB4/pfYQFjQkiWnpDl70lyk0pI9eXFVDj1ynyyiuG2Wq3+M2j1+nH9f5rve93yOdy05lb0IsheZE1itTnGlBUpJEpEV5Z4lKLgzs1Hly8/uhnvSjh1dkfc6Z0f7V1fLK7vzfU6Kxhfha1Man/TpkHBluI4ZHWwfZMLxyb7aMu9slx70xXs4DxNLfaiKeC5YFGWDWrc7EwoJEr2oJ0h4aJXYE+FUhSqUj+ukChRXn9dUaa/pSiwrf43RaMFnkZToKNFi5D4ZLXaRTTH008TrZnGu/AlNEU8yIvRWFTTmTiv+TxFnd++06z3+T3uDmaZLOOu7Bbb5qVC0OsZrPXDhzCubxzagwHh1/gIFdAU8F7gx9KqFSmDgeY4KiRGYzpNhDe4sNflhJ3/9U4ncgm+iOVdVajzUOdxOEXrdP0ntrCTp2F//bRGGwAUQ1PAPEuXZmBUu2BRiwY8/ZYkt54+hqaA0HxaJkmtikKMKEp2A0Xy287c0hUSs85vPmaJ+DDGn2HDYfazGA2Krnj9FRhz2YiVMHzqXCJxrj6Mm5Svnx2rpSIPVQaae2JQ1c+cccO839ulGLOu+kkiW6wuwycEHyEYg6/Ua5hkEIm5/0AvAivwz4k6NYdiRZmk0EzktVJ389GVK49u7t1QKm3oVTO3GVnrHz6w/+F1B3onF1422avlaytLN6ApYJ2dXyoKhVjG3kpTkhz6icnJiReeLVUqpWeJyBv27t10FsN/TpeK6Za059CLgAe5j0lr4DkDFYupUiuxqCLz/N+VnmVwLhxN4eTe/lCPM58NhaOlDuPHtZE3x7OhXF7MxpIHeCYSzWS8CVdX4JLa8SAwVzsD3wTxS2i5YnTS6hDoIj15ZLa2GzabfuePZT66oDMEuPEe6kcvgqKqcSwqKzLBBI0gAdlZqNsCXaIur1oFzh/9ZNZucvJR2jNWHqy6Fi8b34h3D48diNLtHBdnXH3pcj/dP//grsOWUs2ZMFtMrBAopb3xkIPfeln3xnI5wSbtjnaa92UyTES0efYs27qbSOYFAMloCtgACIqSXYUkNSNCdgYm8X0Yw4dqtXsx4iRZlqbfItHb3XgfrdSiVy9GtcRg7cycfIejt97l93YtHRpa0tV1p/nwYXhQ8OH6Z9ctXboOXoVx/c7Dhwl/vjGNtqApQGuW0UWbSVYqcgYdRcEeV6r9lImPlG1fecQmBdymU+0pnduFhgPhfN0B38lH/NNPudwAEqzTkdz2EQ9qhDiN0gV6ITGm01FnZOMhg8sTCOrXTpqLJfPk2g7F7zUcMiqS+R9uMJfRUCDoFOqj8KlSqT4Mn5BE//R3yiX403q2RGTOAYAG0RRwN6u9JjSvyKWiQUeqvhiLGah9GYf9ma+5PKmcc3LSmVse/erTDJ/OOm+7jU97YQQaQpH4sWPx4fpf66/5E/Ff/jJOaMcBQMOaPYKiJM0izRl0LAO78HHWncjxn/6UM5fgHcfxO3BhKJx4++1Ewld//B0V5cIAIG4GXaSyAoNiVPMryxig6t7N2AkH6me9fgyvwM76MRjHWDbHRfg9j1uWzYlAHUsyQCDe+AD+GZ4FOdAFAE+pgUqClySCqAWrrKixy7IMx/uQWswIRFNUTJZj0aiBonjutUXbeibK7qwjHvN2C+5IZ6fZE16Z3rhJjzpYG83xnD9ocA1EKyMI5kKFPogMutHB0nACok5TMue1dJoolo2Z7MzYxK+MnTpzG+xwuPV61sXyl6N4xOlAMCdkSC53N84jGp0ETmIHvRgjGNWqI3NgUVOBZTiYWlnw88VqxdkXmbezVts5JA0OStLgoGmUcdIYLcf4FbdQu3Lx4itr2xcNDy8iP2qtPw+/Dc+C4Gwca6WwRlprmkj1h50DO7u7dw6s6nLqWc7v8obLAwPliIsPsRzFd5t6r1y48MrevCNts7bZaMLBYemw2VKOooqZ5+GH6CTgQWgOL0nLNhJwF6nU5LawUKkW8jqda0G4pZOmh/IKxtPfwHzAH7qgUpPTL+FZ4G1ymgXOoWCrCVS7GV1JhSlo3Xmoa8e8eZuKPqH+Xtt8uVtkQgxDseKaR0+3S4l01fSJmxZd2d0zIUX44e4ka7ZY0s5EBPbkSnkSrQwAcDv6ObEiQV6tKZIIpnAG4rpoSGTZUhOSvloN4ERx2cJoCTq8lI2qjeGuhRguKORXrZ1PB1kvGh7OF+rPNOtiFf4GngVhkFcjoQm7BKYkQngGdVVuBLV0s02Irhxg2zkuzIUUXMkN926pVLb0xoZ5N5/fv584r9zdfWKAS1qsRrtveLGnIF0xtnB7ORizuxy4/k/X3QFHh7p7Fizo6R4ienYDAE+jk3P6mlbihEiaqnxZ5tpqtWLry4xtrlSzsZSsht9vvYnLN57H+BfVKu56GZMoBwD8GB0DHRc6VaKBTvWYNiXcXqlUqkIyKQjJJIa7Ma7fg1Fe/SoISYAaxxpV8F10TIsqXhTVOtQsSy1Qp+hZFLl2u9Ht8bfb25Nen7sy6vAlEj4hHj8BUcgt6yEMJuDjBOYXblmF/jzDiVSMj+CP0cmZTkrtQzXY4AxqjRWjsRjLhK6pVJByxBaxMR5I3/h5xiN4vKaHFAWtV5T6nY8wDj7qvOv73rTF8qtnlaZVwaPo5NzulJhQtdv0N9R6BQA6Dc+Snrz5DGkriOMvZf+5vigVdW2WgVRukKZHckOrK11RMZWrVONiMkts6g744ulEJL9l3XmMX5NqPdXT6rW3crrJGRLO3os5f5xPCemYgQteJ7T9H/M6yc7z8Cywkmp3iU7vY/k/n8DZfGnePKk8MNDEGO1zTtZ3NzCi4VkNM/kZSWfmMDFKYJSexeDaajGv05WWq3g5L9LnFO5tAsz3McpjNtCv4YzgfsLrh4EZZkQHDD+EZ4ELRIgOc1JRy0TuY6n43UphoabQirLA8V7h+RlmTygaowELw/iE6VNzuGkeuBqe1Wq1qhfXSjumOZCp9seMz3FZyh9029sdpsICYn/azYfTQa/biSDs63qB+DPb+AB+E75D8ESdc6IzgDK7jVPxUby4i3srs1R06ez2iCvelYg4CrnBFfllxUWyx2C1RVy2EBPxW9PJJWv2G3mnPUE7kMXL+620rcPStyDTHw5aEjRj6mh3O8wOm5Ee7h8ZU9GzcR5uQ3c1a5AGnzLBTwIvGmqqZUj1I0RDY0HsCopVZRR3jQX9gYiQMZUXwY4C79qH8b584W3RafW7eAOhLTXOwxfgGyRreTEqaTS1Nq9ZeNRWh6JeJ2Gbi6bkasXtKqI2esB0+ab3Mf6F0lXrOk2Ax+t3+z0JAEGwUYcvwzdIf8Nfot9rcPGOw510oGy7Yoet5HGY7uiII6cL7guEc/VfQzEXDtSPulxEOh8A6G74xqx+r0Xp4n7vVN66u93hgpJ5eNicy5qHR8ySi+7Ybc0XzCOj5iLc6wuX6u9BS0n7DPvqR4slaK//qQQg6dnhb+EbZLYi3Z5CplutJ1OZzEwIBiq00tPOfepKrt1NZ91DIxaRD1rZ/XdyBi+bcW/Y4M4kfU9+UUhGduxg7Enhvqd9yegdd0SJLp5GFf5c48GHLqCwrCiz9VItdL3H6xWNjg6Px2Y0P9TpcBtKtl1b7EWBM33dueAE8ruKegg7vc4QvJ8Y7SWYyIcD9cDAgNbtw8/DN4Cr1RnSIbUzbC4hdGrArMbun/yr14//hDstP5+q1bL6RAB2OLlsto0L2et/yeYAApnGB/BH6IQ2c/L/z8z5tyXrIpF1S5asjUTWLomkGCYViaRpOm1c8uDBg19esuTLBw8+uGR77sCWrQdyuQNbtxzIAQgQADCAniWTCclcAxWLKqrNWTvzR3m46BWKBx0il8Twrzkxm/WPmTrw9HdwU8tH0HEQU98sy0oPUuRoSDSoSNYqOxZkoChDU+OxNf5KGMJCptve7nK7fAbbxFDX+jKCyQXp7BB1CuPg8J0rfN3YUy72eARRGF2e3zAvt2QsmVnmKxTUeGx8AB9HJ0CJ2OOiEU9talqApm2CmmLMbPNevapqs/GuAG0KOUu1WqVYLOarYcZvooNO3uIQlue615eUZLF30rjeHTe02xgrXcRSX6GAU8UEY2Fsxo6EM5XJraiWl9P0hu7NBwiyGwGAb6L/BE5SMchEoQKE0txitAAiUrLDRcWXakbj7zuDLimGU0r93CN4U4IXHfAuzoHrk7ncJvxn6COaRhofwmfQFEhfUlOin9ZwN6nPKPrrzfM5iuPDnC3KVaqFtNVjYny8UjuL8TF7nKmslW6gBtiU2dJhN9vm1fpxh8HEYujBhcJTndbixOjegwCBVOMDeAKdAAHCXy9mkWbJWX234RI1kec4qE8t7hGR7oYD0UEvr6MZkfGG5vUje2+gsqaUXz2QLhTi2TJCeaMwcvvOHzwpuOik1WqwcTfe4BJKG/v6tla3D0jF7p5ilZQV1bb3XJgDe3RKc3xWvWrRGah/d7moznA6y71aq0HG6ze0s+lkuNMo+qqHj95VKRYYBx1kpE/f85mqRHa+JKtOoRPAA6IEd5p5pczdkXys2s+uy/WeTZISF9OF1ZXq6kImEJflTT1FSSoWpO3JVD4SyaeM8kSftJrjRwp4bbG4FhdGeG611D8ub692yb298iTslguFfL5QkEkE8c24Vu2tbfdaVU9RE6opnI/kk65IRj5NlO9FFgicjmaCjFec34fsPYHK2lJ+TVd6cXcItV2/NldGqJBMFQpGwcUkiKH5mzRD92+pCiN37Pz+k/C23mK1e0Aq9jTrEXgBHAEmrR61utJb/JmM35/JmNL+QDod8KsbF6kxDj4Ah4hv+NaQKpXJVKoiHlGBZagvuMR2A+d0CxAafTZvIhco9BfvNuvNZt7mKLgoY5vZEQkEQhCOdOWHiTVUGeBZYGruOmek0F1CIv/FksGJtD+QSqkyElrj4AO1N4n+n1LOJn1Jiec1+fxdyeGp2XyHGu+B19Gz2uygkNpJFheUYRaboymdGdV6dGaU9qfT/kAmcxLDm2q1+q345RkzIxBrvAefRz/UYkMRYzMaqGA7F+UMcxh8mKIo5PGk87mU7KJ9Lq9gdl8xv2ezvHq4TZ8i+hCe1XVev8FUiKdLCa+tTR/xSD25tT1DaxyLqy/P8TZc3fQKoC/hB7h6Rn0IZCjBn2hbXVqtKdqeUetuFJlXSzrZQp4OhyNidrRiMVcXZjOjVYu1OpYTw1ExB7flPZ58n5NOpRzOxRgvdtLpFO3sz7s9uQF18gQAFdEUkEC12TVoY23rQjZFhtZFRcnWRa1QSshA0SUl9HmObnNEcL5mJx9MRybdTu/XLq3fYrY9TZ7ax7Yn9jr2BX2HU8mbU6m7ld67yE8qdXMydVQJ+g4fVaD/ZmKrbONF+D76LUEvhegPyUBvuNMT8LvhErPfGnC3yXa7hO5xO9rtZfLGysZKuFRXI12DXt1OqpGprgEsSGtwKagwccvQ0qVDljhDG0ypnkCgJ2UyPNDZwez6w623/WEX02E2puwDhw4vW3rklgEHmQpTjZUwqtHlo1GlB2lddLOeaKci82nKlK4FArW0iaKZhGVoyZIhS+IBU9I+75YjS5cdPjRgTxnNhMlttxImmrw74AJdYqYzsRN80iIiRKCJrCqbX3/X1ety9XaV7S6XvexkGKd6dx+rlNBzJYV12u0uh3u62+1w2e1OQjvT2AGFGdpqr61Oy9GQlrHa2RU58Aitnku0rLG6T6OJntNoskppuruksIR2PzgOH4BpcjqhzBAjUl7L+f3cOfJx3M+RC+dvPf/TOc8HZz0PY3NfgI0/wG26BjxKnrfPed5oNht1vyefcJvZSK5GM6HfuBfd33iePM/PeX6DyWYzoajJajXtspnIF5NN3V1uhCn4GunYFNKrNdtjjrTHi2Ox3ULaZ3Dv2ePW8fa08F4yeU0gLVx7rZAOAAi2go3wCu1dyBmaaRCLRtWTkb5YbLc37W++7Eh74eDstxHog8/BA7oAMJMuhya7BHX9azBQVGnOt+toDzTAAM8HoAF6HpvzDT7npv/CB4P8X2j3hTsACXXwqEr9ItrX/d33gQ7gxndRv04PSgCDAW3SnRXdvKSlkbZ6YrkLq/8Yq8U+y1AalkZjMUnto+G8YN++hK2T56MOvhoZv+qqcbYzWNsY1E4B6IxwzY6D2zhOylqSqYFEMdjLefRy2Zk0W0wcL+hPsRvWrzpgEOxGj9+QD6knAozdrT/u2bNk0652j8n0ZX0+zolC55Fv6dMxD0HLceBG76Ovk2oXUVcWrf0ckZonmGWAP0skz2D8m2TiDMZnVmJ8Jpn4DcZnYCIBAQQ3gwp6Cf0joaDMwtvZSPtmUhASJ04kfULyxA/JyujED5KCN3ViPCH4yO/Jb36o/vVEUvAmfgAQ2Ar+Bb0L3wUdZH9Iz5xasNoxLfn+AMaIw9jrx9NvYQy/mEomU//GMslkQusPGigFz5A5VCFbbSUSIf7g9Zrxb/BHc/Dy+oO5qB8ecvKMx9TZyRUdR444CrzZfL9RFHyi6WI6mkcjpGYb9Hp1wbDVS/NOeKs/kqs/AMdzEf8jnaIrEDLeb+7km+Q6OwmdGoTIC79Gzp/oC5XTh2YtXENiFoVE6m6b32FvY/hq2FOVCzTH8CGHXcdwXRGvUi5wFjdMWnU2W4LhBcbN2O3tNqt672LMQA8yjT+i19BptX8JghSZVmZXTDjrPqJVB54z6IpSubmJUe9Y5kdDq1YNDa5aBbODq1cPDq1aVa+JbmcQPhV2uUO10dFQLFZ/bGRkFG6cWLl8fHz5yon6fePLV0xMrFg+Hs07HAW0tcDQuemT4xOFQr4Ad265/PItAEC4ujGFPqfrJp1Jc5+hIQmvjtnkYOmclR0VHOa9Fpa17DU7hFF2PmtFIwHncbf7uDMw/aSVBRCUweu6byMXoROhopKknoDIpSDxMU8chF7Vnp15922VllWlbtlDqGvyPIM+p6tp8qipX1JXoxwZnggIwHMtMbRXzXstC4gcaITQnn6S0AYQlMDruseb8sRIvJHWTvuvAor8WwEFrZr8M++9rWq4x3KBtLbT/h/0EXoezAdLWxvAHkQCRdvTxdSGXCG/ah4aGajSRdM4adxJTJHyqivKiqL+yUBx8MFd39hWveLIigU3blZyWxYPcPFatC/chqTVJSmobw8z1vZYeypScA5cPbbm9pGRW1f1bIhwQYsZ2bOHbo3kzWZTwBHu17X5rCu+tH/xp3fg0rrrFigTtXDY11/u31CI2pig/9v+WG948MDA2B1r19zQ6xMcRnOn354qQnOsPMZYB2rxEJmFyDnxIfQiSAEJ9Lcq0EWzEGXgyXEUQZELR7XN02NVWbrZjZL7v+3cn5ofi6SUNQW8IpucF73KLtrFVCrAJvluF+X1ZthgaiLv6/bfHpPk/oSSEoKlkG3HpsKwwqfHispoLD2WzS2Q+DvYrKso+Ap+7BnypTyxSGanz/OAq5ooJ+BaVyUihqNhsaj+L8MZ8BB6lfRa6lZV215ck3VyWS9GnyDYdAv+XzZY8FYAAAB4nJ3RwUocQRgE4G9jAskhPkJockog7qqHHLxpQAmsSDB4yG3dHWcHxu1lZ1Yxz+WT5JhnyUHmd8SECIEcGqq766+qrsYLBzYMnr/CLT0eeOO2x8+89KPHrwdv/ezxpo+DXz7Jlm6sVEpzrWTXtl07kq/mCsk3hYXk2MTKWnIka81VppJ969hlK43kXSi1lhp7RkZKVTDWzg1NZZdxmmWlWuFCttBqjHwPvy2XvV/5m9v7f6Q5kNVmkb2KNIe9cnIqu9C6jsnuZfeMOiY71UZhJllbmCmspFDuuKc+G0tOLPsEj8rjPxQ+SM5iulEFJ9kxjHXf6lO+D2kmrkxUahPn0U1y3ffX3Xa++74Ebu1Jf7XdmMaPLqPPYaSoDeN/SiMnDo3/b+oOMRdoSQB4nGNgZgCD/9UMIhAWKgAAJRYBkgABAAH//wAKeJydjyEOwjAUQN+nzYJAIAhBIUio4AQ9AEGBQ5N0ZYNmo0uaCXBINNfgGBxsZAkOx5PPvDwEGJJzQJOtN9s9xt9SjT2losKeXQyYykWHqV0bsWT0DNDMWWB4fo1CM2LMhDvSvRC1Q7oHmik6+DIPvmzDsWhSc4l/tlY/rRnCElFv+hPh+gE8YiROAAB4nCXJwQpAQABF0fPIYkqsJE2yZaXJ//+b4p7lFYz+OrN8er0YDKIoYvreYhGrVWw2UVWx28XhEKdL3G7RNPF45AVk5wMeAAB4nKWVPW/bMBCGH0qWow8ntlMnzZeTIkCQoOjWpQUCxEOQqUOH/oUuLdCh6I/o3Nk/wnNmzRoLzZo9Z72AFBVJliyn6QEUKd7x3pd35BEFhJzyDnV79+kLPj0AEbRGff/68we+HpnWw8HHIeQDipGxdTniiisULtfcMMPlo2TcSMxMYhTXkuJ4xtr77P3lDRONYXCW8gCykFQyWYKkkkjMf4okue8SZUW/lCy3k7TO5AVYmrXxBjI3X8NfFjKv7qTKQe7LlRJLXKxv38ca3UISSWQuC4uXVvaS6llJ5FeB+2Rj+yarGr+ODGhOstToXdxaZ9N1s6bZnBTRKbC6V7dwi0Ee6rFv2P2u5Cxr+l49LyvabDOPWi5q9oWmiWGYd/pui4E9yWXMss35KM/f82RT7Ls8mdwmVV4VrvFLI2ztkmfaVe+hvQP/ilVb86cSxfv81q9HbNF+MzVU0Qd8AvpEbOMzZELEPoeMOWbKHmecc8AFF5xwyXumpsK+RaGY4bHLGJceZ6Y+6yp9yKnpXfZwmXLAEIjYMQgYzNDQmHCCY0avAMeOj3nNPkdsERAwIliziQEDyyJ/BXLJe+2v/Ndtlx1gmwE+W4Bn+ebvSimahWKMwmHEkD4hIYFl3JSI6BHKYuDsAAEAAAAKABwAHgABREZMVAAIAAQAAAAA//8AAAAAAAB4nGNgFGBg/PKPh4GB+QWD8f+NLOYMDAyMDMiAEQCDogUcAAB4nE2MMQrCQBRE3+weyRwhkDZdDmGTI4jpJGAVLLQKgbiNYLJHEDyFhSBi5RlkF0PC4/1hYPj2Y0s8njbeOSdCn1ygiv7vKSQDA33oC7a8tZ/BMXLBccXjos68zDdsGTmrir93JCRkZCY1qR62U6OGnNyWrLnx1Ea1at05slJBooKOlsMP5IA9PwAAAA==) format("woff")}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff4d8 radial-gradient(#f7dcae 1px,transparent 1.3px) 0 0 / 14px 14px;color:#3b2a20;font:400 14px/1.55 ZMG,"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* 颜色和尺寸只在 .mon 这一处定义。从她身上和客户端的"晴天"取（client/src/ui/theme/ui_style.gd 的 EYE_COLOR_*）；
+   数字和拉丁字母用 Zen Maru Gothic 的子集（SIL OFL 1.1，只留数字、字母、几个符号），嵌在页面里，不连外站 */
+.mon{
+  --bg:#fff4d8;--paper:#fffaf0;--paper-2:#fff1d6;--rule:#ebe0c9;--rule-2:#dccfb6;--lip:#dccfb6;
+  --line:#693d29;--ink:#572e20;--ink-2:#7a6453;--ink-3:#806650;
+  --sky:#cfe6ff;--sky-2:#dbecff;--sky-deep:#9cc6f2;--shade:#b9d3f0;--sand:#fdf1cf;--paw:#bcd8f5;
+  --gold:#fdc85a;--gold-deep:#d99a2b;--wood:#dca468;--wood-deep:#b0763f;--grass-line:#8a873b;--grass-vein:rgb(138 135 59 / .5);--sand-shade:#f3d7a3;--hot:#f0683c;--fox:#ef7d2d;
+  /* 体征图独立取色，七天活动带与服务商颜色保持不变。 */
+  --graph-paper:#fffefb;--graph-grid:#e7e2d8;
+  --pulse:#ef7d43;--focus:#398ddd;--mint:#32ab91;
+  --him:#87a5cb;--her:#eda17f;
+  --provider-codex:#5b6270;--provider-xai:#90375d;
+  --warn:#f3ae2e;--warn-soft:#fff1cf;--warn-ink:#8f5a00;--bad:#dc4b3e;--bad-soft:#fde5e0;--bad-ink:#b0352c;--ok:#2f9e6e;
+  --zone-end:#fbdfa9;--zone-end2:#fdf0d2;--zone-calm:#cfe6ff;
+  /* 活动的颜色：过了色盲校验（红色盲、绿色盲下两两都分得开）。睡、整理、歇是一家，同一个蓝从深到浅 */
+  --a-sleep:#3d4f9c;--a-tidy:#6a8ad3;--a-rest:#93b8e8;--a-chat:#d4599b;--a-wander:#1b8864;--a-studio:#aa5f04;
+  --a-other:#b7a88f;--a-none:#ece2cd;--a-down:#f6efe0;
+  max-width:1240px;margin:0 auto;padding:18px 30px 40px;color:var(--ink);
+}
+.pn{background:var(--paper);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 3px 0 var(--lip)}
+.mon :focus-visible{outline:2px solid var(--gold-deep);outline-offset:2px}
+.btn:active,.nb:not(:disabled):active,.tn:active{transform:scale(.96)}
+.bg-sleep{background:var(--a-sleep)}.bg-tidy{background:var(--a-tidy)}.bg-rest{background:var(--a-rest)}.bg-chat{background:var(--a-chat)}
+.bg-face{background:var(--gold)}
+.forced{background-image:repeating-linear-gradient(120deg,transparent 0 5px,rgb(255 255 255/.42) 5px 8px)}
+.bg-wander{background:var(--a-wander)}.bg-studio{background:var(--a-studio)}.bg-other{background:var(--a-other)}.bg-none{background:var(--a-none)}
+.bg-down{background:repeating-linear-gradient(45deg,var(--a-down) 0 5px,var(--rule-2) 5px 6.6px)}
+
+/* ---- 顶上：三页 ---- */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:12px}
+.who{display:flex;align-items:center;gap:10px}
+.ava{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--sky);box-shadow:0 2px 0 var(--lip)}
+.who b{font:900 19px/1.3 RH,ZMG,"Microsoft YaHei UI",sans-serif}
+.tabsnav{display:flex;gap:4px}
+.tn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:10px;border:1.5px solid transparent;background:none;font-size:15px;color:var(--ink-2);cursor:pointer}
+.tn.on{background:var(--paper);border-color:var(--line);box-shadow:0 2px 0 var(--lip);font-weight:700;color:var(--ink)}
+.tn u{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.top-r{display:flex;align-items:center;gap:14px;margin-left:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:10px;background:var(--paper);border:1.5px solid var(--line);box-shadow:0 2px 0 var(--lip);font-size:13px;color:var(--ink);text-decoration:none}
+.btn svg{width:13px;height:13px}
+.stamp{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.live{width:9px;height:9px;border-radius:50%;background:var(--gold);border:1.5px solid var(--line)}
+
+/* ---- 她的房间。插画仍由活动决定，木牌和三根指针只读实时体征。 ---- */
+.her{position:relative;overflow:hidden;container-type:inline-size}
+.sky{
+  --canopy:#83c5ee;--sunset:#ffe0b2;--ridge:#8cc1b2;--grass:#d9c77c;--hill:#a6c170;--leaf:#b2cc67;--leaff:#80a156;
+  --plank:#eab577;--wood-edge:#794620;--sign:#fff3cf;--ink:#66351c;--ink-2:#855031;--stitch:#e4ae69;
+  --rail-line:#c99b56;--rail-warm:#ffe0a6;--rail-cool:#cde2f9;--knob:#ffcb62;--knob-edge:#d59730;
+  position:relative;overflow:hidden;background:var(--grass);color:var(--ink);font:700 16px/1.4 RH,ZMG,"Microsoft YaHei UI",sans-serif}
+.sky .stage{position:relative;isolation:isolate;height:clamp(242px,35.6cqi,420px);
+  background:radial-gradient(ellipse 59% 80% at 49% 79%,#ffd8a580,transparent 94%),linear-gradient(var(--canopy),var(--sunset) 88%)}
+.sky.night{--canopy:#1c2256;--sunset:#5a64ad;--ridge:#444d91;--grass:#404477;--hill:#2d346a;--leaf:#818bc1;--leaff:#5c69a7}
+.sky.dead{--canopy:#a7adbf;--sunset:#dedee7;--ridge:#b2b2c1;--grass:#cec9cb;--hill:#aaa4ab;--leaf:#b8b49f;--leaff:#9a9a91}
+.sky.sick{--canopy:#ecd9b4;--sunset:#f6ead0;--ridge:#f0dcaa;--grass:#e9c893;--hill:#dcb776}
+.sky svg{display:block}
+.sky .stage>svg,.sky .nook,.sky .sign,.sky .board{position:absolute}
+.sky .land{width:100%;height:43%;bottom:0;z-index:-2}
+.sky .wire{width:25%;top:-1px;right:0}
+.sky .moon{top:6%;left:22%;width:5%;z-index:-1}
+.sky:not(.night) .night-only,.sky.night .day-only{display:none}
+.sky .spark{position:absolute;color:#fff1bc;width:1.2%;height:auto;aspect-ratio:1;z-index:-1}
+.sky .nook{z-index:-1;left:21.4%;top:0;width:56%;height:100%;object-fit:contain}
+.sky.house .nook{left:22%;width:56%}
+.sky.alone .nook{left:33%}
+.sky.dead .nook{filter:grayscale(.62)}
+.sky.sick .nook{filter:sepia(.4)}
+.sky .hedge{bottom:0;left:0;width:22%;height:auto;aspect-ratio:240/106;pointer-events:none}
+.sky .hedge.right{left:auto;right:0;transform:scaleX(-1)}
+/* 吊牌和两条绳子一起倾斜，绳子从孔中垂直向上。 */
+.sky .sign{left:3.9%;top:18%;width:24%;text-align:center;transform:rotate(-4deg);font-size:clamp(13px,1.96cqi,22px);
+  padding:.48em;border:2px solid var(--line);border-radius:25% 25% 12% 12% / 26% 26% 16% 16%;background:var(--plank);
+  box-shadow:inset 0 3px 0 #ffda9d,0 3px 0 #b8753d,0 5px 0 var(--line)}
+.sky .sign:before,.sky .sign:after{content:"";position:absolute;bottom:calc(100% - 1.4em);width:.3em;height:35cqi;z-index:1;border-radius:5px;
+  border:1.5px solid var(--wood-edge);background:repeating-linear-gradient(28deg,#e8b774 0 4px,#bd8042 4px 6px);transform:rotate(4deg);transform-origin:bottom}
+.sky .sign:before{left:17%}.sky .sign:after{right:17%}
+.sky .face{border-radius:inherit;border:1.5px solid var(--wood-deep);background:var(--sign);padding:.85em .45em .6em}
+.sky .face:before,.sky .face:after{content:"";position:absolute;top:.86em;width:.76em;height:.76em;background:var(--line);border:1.5px solid var(--stitch);border-radius:50%}
+.sky .face:before{left:calc(17% - .22em)}.sky .face:after{right:calc(17% - .22em)}
+.sky .sign-clock{display:flex;align-items:center;justify-content:center;gap:.45em;color:var(--ink-2);font-size:.92em}
+.sky .sign-clock svg{width:1em;height:1em;color:var(--gold-deep);transform:rotate(-18deg)}
+.sky .sign-clock svg:last-child{transform:rotate(18deg)}
+.sky .title{margin:0;font-size:1.82em;line-height:1.4;font-weight:900;white-space:nowrap}
+.sky .title span{display:block;overflow:hidden;text-overflow:ellipsis}
+.sky .flower{position:absolute;width:20%;aspect-ratio:1;right:-7%;bottom:-8%;transform:rotate(14deg);pointer-events:none}
+.sky .timer{display:flex;justify-content:center;align-items:center;gap:.32em;min-height:1.6em;color:var(--ink-2);font-size:.82em;white-space:nowrap}
+.sky .timer svg{width:1em;height:1em}
+.sky .timer .bar{flex:1;height:.62em;background:var(--paper);border:1px solid var(--stitch);border-radius:1em;overflow:hidden}
+.sky .bar i{display:block;height:100%;background:var(--gold);border-radius:1em}
+.sky .timer.plain{font-size:.94em;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+.sky .timer.tiny{font-size:.76em}
+.sky .sep{display:inline-block;width:.24em;height:.24em;margin:0 .42em;border-radius:50%;background:currentColor;vertical-align:.3em}
+.sky .call-state{background:none;border:0;border-top:1px dashed var(--stitch);width:86%;padding:.35em 0 0;margin-top:.35em;color:var(--ink-2);font-size:.8em;cursor:pointer}
+.sky .slips{position:absolute;top:0;right:-6%;display:grid;gap:3px;transform:rotate(8deg);z-index:2}
+.sky .slip{border:1px solid var(--wood-edge);border-radius:7px;background:var(--paper);font-size:.73em;padding:.14em .4em}
+.sky .slip.warn{background:var(--sand)}
+.sky.dead .title,.sky.sick .title{color:var(--bad-ink)}
+.sky .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;position:relative;padding:0 8px 10px}
+.sky .chip{display:inline-flex;align-items:center;gap:4px;border-radius:1.5em;background:var(--paper);border:1.5px solid var(--wood-edge);padding:.23em .8em;font-size:clamp(12px,1.35cqi,16px)}
+.sky .chip svg{width:1em;height:1em}
+@container(min-width:781px){
+  .sky .chips[data-n="1"],.sky .chips[data-n="2"]{position:absolute;bottom:6%;left:1%;width:30%;padding:0}
+}
+/* 指针保留分区和最近一小时的轨迹，状态文字和变化量同时可见。 */
+.sky .board{top:51%;right:2.7%;width:29.5%;transform:translateY(-50%);padding:.5em .8em;font-size:clamp(13px,1.8cqi,20px);
+  border-radius:20px;background:var(--paper);border:2px solid var(--wood-edge);
+  box-shadow:0 0 0 3px var(--plank),0 0 0 5px var(--wood-edge),0 6px 0 3px var(--wood-edge)}
+.sky .board:before,.sky .board:after{content:"";position:absolute;bottom:calc(-1.55em - 5px);left:15%;height:1.55em;width:.7em;
+  border:2px solid var(--wood-edge);border-radius:0 0 5px 5px;background:var(--wood)}
+.sky .board:after{left:auto;right:15%}
+.sky .dl{display:grid;align-items:center;grid-template-columns:2.6em 1fr 2.85em;gap:.8em;min-height:3.35em;width:100%;border:0;padding:0;
+  cursor:pointer;background:none;line-height:1.14;text-align:center}
+.sky .dl+.dl{border-top:1px dashed var(--rule-2)}
+.sky .dl small{display:block;margin-top:.24em;font-size:max(10px,.68em);font-weight:600;white-space:nowrap;color:var(--ink-2)}
+.sky .dl b{font-size:1.2em;text-align:right;font-variant-numeric:tabular-nums}
+.sky .dl b small{font-size:max(10px,.54em)}
+.sky .dl:hover strong,.sky .dl.open strong{color:var(--bad-ink);text-decoration:underline;text-underline-offset:3px}
+.sky .rail{position:relative;height:.82em;border-radius:15px;border:1px solid var(--rail-line);background:linear-gradient(90deg,var(--rail-warm) 20%,var(--rail-cool) 20% 80%,var(--rail-warm) 80%)}
+.sky .rail.one{background:linear-gradient(90deg,var(--rail-warm) 20%,var(--paper-2) 20%)}
+.sky .trail{position:absolute;top:33%;height:34%;background:#ad723e80;border-radius:10px}
+.sky .knob{position:absolute;top:50%;transform:translate(-50%,-50%);width:1.52em;height:1.52em;display:grid;place-items:center;border-radius:50%;background:var(--knob);border:1.5px solid var(--knob-edge);color:var(--wood-edge)}
+.sky .knob svg{width:.88em;height:.88em}
+.sky .knob.warn{background:var(--warn);color:var(--line)}
+.sky .knob.bad{background:var(--hot);border-color:var(--bad-ink);color:var(--line)}
+@container(max-width:780px){
+  .sky .board{width:31%;padding:.36em .6em;right:2.3%}
+  .sky .sign{left:3%;width:25%}
+  .sky .dl{gap:.68em}
+}
+@container(max-width:620px){
+  .sky .stage{height:calc(50cqi + 108px)}
+  .sky .nook,.sky.house .nook{left:18%;width:83%;height:55cqi}
+  .sky.alone .stage{height:60cqi}
+  .sky.alone .nook{left:24%;width:78%;height:100%}
+  .sky .moon{left:28%;top:1%;width:8%}
+  .sky .sign{width:36%;left:3%;top:6%;font-size:clamp(10.5px,3.2cqi,16px)}
+  .sky .title{font-size:1.56em}
+  .sky .sign-clock,.sky .call-state,.sky .timer.plain{font-size:1em}
+  .sky .timer{font-size:.94em;flex-wrap:wrap;gap:.12em .3em}
+  .sky .timer .late{flex-basis:100%}
+  .sky .timer.tiny{font-size:.84em}
+  .sky .timer .bar{min-width:0}
+  .sky .board{left:4%;right:4%;width:auto;bottom:14px;top:auto;transform:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 0;font-size:clamp(13px,3.8cqi,16px);border-radius:16px}
+  .sky .board:before,.sky .board:after{display:none}
+  .sky .dl{padding:6px 9px 10px;grid-template-columns:1fr auto;grid-template-rows:auto 10px;gap:10px 1px}
+  .sky .dl+.dl{border-top:0;border-left:1px dashed var(--rule-2)}
+  .sky .rail{grid-column:1/-1;grid-row:2;justify-self:center;width:92%;height:9px}
+  .sky .knob{width:18px;height:18px}
+  .sky .knob svg{width:11px;height:11px}
+}
+@container(max-width:335px){
+  .sky .dl{padding-inline:6px}
+  .sky .dl b{font-size:1.08em}
+  .sky .sign{width:38%}
+}
+.chev{width:10px;height:10px;color:var(--ink-3);transition:transform .15s}
+
+/* ---- 点开一个表盘：细的在窗子下面摊开 ---- */
+.drawer{padding:18px 24px 20px;border-top:1.5px solid var(--line)}
+.dr-h{display:flex;align-items:baseline;gap:14px;margin-bottom:12px}
+.dr-h b{font-size:17px;font-weight:700}
+.dr-h span{font-size:13px;color:var(--ink-2)}
+.dr-2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:36px;align-items:start}
+.share{display:flex;height:16px;overflow:hidden;border-radius:8px;margin:0 0 12px}
+.provider-dot{flex:none;display:inline-block;width:11px;height:11px;border-radius:4px}
+.p-anthropic{--provider:#d97757}.p-deepseek{--provider:#4d6bfe}.p-codex{--provider:var(--provider-codex)}.p-openai{--provider:#3f3f46}.p-openrouter{--provider:#13a398}.p-google{--provider:#34a853}.p-xai{--provider:var(--provider-xai)}.p-other{--provider:#8a857c}
+.share i,.provider-dot{background:var(--provider)}
+.bill{min-width:0;container-type:inline-size;font-variant-numeric:tabular-nums}
+.bill-nav,.bill-total,.bill-name,.bill-date-nav{display:flex;align-items:center;gap:8px}
+.bill-nav{flex-wrap:wrap}
+.bill-nav strong{font-size:17px;margin-right:auto}
+.bill-nav input{min-width:0;width:146px;height:34px;padding:0 7px;border:1.5px solid var(--line);border-radius:9px;background:var(--paper);cursor:pointer}
+.bill-total{flex-wrap:wrap;align-items:baseline;gap:0 14px;margin:10px 0;color:var(--ink-2);font-size:13px}
+.bill-total b{color:var(--ink);font-size:26px;line-height:1.4}
+.bill-line{display:grid;grid-template-columns:minmax(0,1fr) 23% 14% 18%;align-items:center;text-align:right;gap:6px}
+.bill-legend{font-size:12px;color:var(--ink-2);margin-bottom:4px}
+.bill-legend span:first-child,.bill-name{text-align:left}
+.fam{width:100%;padding:10px 0;background:none;border:0;border-top:1px solid var(--rule);cursor:pointer}
+.fam:hover,.fam[aria-expanded=true]{background:var(--paper-2)}
+.bill-name{font-weight:700;overflow-wrap:anywhere}
+.bill-name .chev{flex:none}
+.fam[aria-expanded=true] .chev{transform:rotate(90deg)}
+.fam .bad{font-size:12px}
+@container(min-width:600px){
+  .bill-line,.sub .sub-head{display:grid;grid-template-columns:minmax(0,1fr) 22% 32% 16%;gap:6px;align-items:center}
+  .bill .sub{padding-left:0}
+  .sub-head b:first-child,.sub .sub-info{padding-left:37px}
+  .sub-head b:last-child{grid-column:4;text-align:right}
+  .bill-calls{display:flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:0 8px}
+  .bill-calls .bad{order:-1;background:var(--bad-soft);color:var(--bad-ink);padding:0 5px;border-radius:5px;white-space:nowrap;font-size:12px}
+  .bill-share{display:grid;align-items:center;grid-template-columns:1fr 54px;gap:6px;padding-left:clamp(12px,4cqi,46px)}
+  .bill-share i{height:6px;border-radius:4px;background:linear-gradient(90deg,var(--provider) var(--part),var(--rule) var(--part))}
+}
+.fam b{font-size:16px}
+.sub{padding:9px 0 10px 18px;font-size:13px}
+.sub+.sub{border-top:1px dashed var(--rule)}
+.sub-head,.sub-info{display:flex;flex-wrap:wrap;gap:3px 12px}
+.sub-head>.bill-calls{margin-left:auto}
+.sub-info{margin-top:3px;font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere}
+.sub-info span:first-child{color:var(--ink)}
+@container(max-width:599px){.sub-info span:first-child{flex-basis:100%}}
+.bill-nav [data-bill=balance],.sm.day-bill{border:0;background:var(--sand);border-radius:8px;padding:4px 9px;cursor:pointer;color:var(--line)}
+.bill-nav [data-bill=balance]{margin-left:6px;min-height:34px;font-size:13px}
+.sm.day-bill{padding:1px 6px;gap:2px}
+/* 体力和精力共用一行摘要，完整曲线按需展开。 */
+.trend-history{color:var(--ink-2);font-size:13px;font-variant-numeric:tabular-nums}
+#energy-history{border-top:1px solid var(--rule-2);margin-top:4px;padding-top:10px}
+#vigor-history,.tl .vigor{--trace:var(--pulse)}
+#energy-history,.tl .energy{--trace:var(--focus)}
+#margin-drawer{--trace:var(--mint)}
+.trend-history summary{display:flex;align-items:center;gap:5px 16px;flex-wrap:wrap;cursor:pointer;list-style:none;min-height:32px}
+.trend-history summary::-webkit-details-marker{display:none}
+.trend-history summary b{display:inline-flex;align-items:baseline;gap:6px;font-size:14px;color:var(--ink)}
+.trend-history strong{font-size:19px;color:var(--ink)}
+.trend-toggle{display:inline-flex;align-items:center;gap:8px;margin-left:auto;color:var(--line);white-space:nowrap}
+.trend-history .chev{transform:rotate(90deg)}
+.trend-history[open] .chev{transform:rotate(-90deg)}
+.trend-history summary:hover .trend-toggle{text-decoration:underline;text-underline-offset:3px}
+.sparkline{width:96px;height:28px;color:var(--trace);margin-right:4px;overflow:visible}
+.trend-history[open] .sparkline{display:none}
+.trend{position:relative;padding:18px 58px 28px 38px;margin-top:8px;border-radius:12px;background:var(--graph-paper);font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.trend-plot{position:relative;height:84px}
+.trend-plot>svg{display:block;position:absolute;inset:0;width:100%;height:100%;color:var(--trace);overflow:visible}
+.trend-line{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.sparkline .trend-line{stroke-width:2.1}
+.trend-rule{position:absolute;left:0;right:0;border-top:1px dashed var(--graph-grid)}
+.trend-rule span{position:absolute;white-space:nowrap;right:calc(100% + 8px);transform:translateY(-50%)}
+.trend-time{position:absolute;top:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap}
+.trend-start,.trend-end,.trend-limit{position:absolute;transform:translate(-50%,-50%);border-radius:50%}
+.trend-start,.trend-end,.trend-limit{width:9px;height:9px;background:var(--graph-paper);border:2px solid var(--trace)}
+.trend-limit{background:var(--bad);border-color:var(--graph-paper)}
+.trend-end{left:100%;background:var(--trace);border-color:var(--graph-paper);width:11px;height:11px}
+.trend-end b{position:absolute;top:50%;left:calc(100% + 7px);transform:translateY(-50%);color:var(--ink);font-size:13px}
+@container(max-width:585px){
+  .bill-date-nav{order:1;width:100%;gap:6px}
+  .bill-nav input{width:132px;flex:1;height:38px}
+  .bill-nav .nb{width:34px;height:38px}
+  .bill-nav .nb.txt{width:auto;padding:0 8px}
+}
+@container(max-width:485px){
+  .bill-line{grid-template-columns:minmax(0,1fr) 16% 16% 24%;font-size:13px;gap:4px}
+  .bill-name{gap:5px}
+  .bill-name .provider-dot{width:9px;height:9px;border-radius:3px}
+  .fam b{font-size:14px}
+  .fam .bad{display:block}
+  .bill-total{gap:2px 10px}
+  .bill-total b{font-size:22px}
+  .sub{padding-left:12px}
+}
+@container(max-width:310px){
+  .bill-line{grid-template-columns:minmax(0,1fr) 17% 19% 26%;font-size:12px;gap:2px}
+  .bill-name{gap:3px}
+  .fam b{font-size:13px}
+}
+@container(max-width:740px){
+  .trend-note{order:1;width:100%;font-size:12px}
+}
+@container(max-width:445px){
+  .trend-history summary{column-gap:4px}
+  .trend-toggle{gap:4px;font-size:12px}
+  .sparkline{width:42px;margin-right:1px}
+  .trend{padding-inline:31px 54px;font-size:11px}
+  .trend-end b{font-size:12px}
+}
+@container(max-width:345px){
+  .trend-history summary b{font-size:13px;gap:3px}
+  .trend-history strong{font-size:16px}
+  .sparkline{width:32px}
+}
+#margin-drawer .trend{padding-inline:58px 72px}
+#margin-drawer .trend-end b{white-space:nowrap}
+#margin-drawer .dr-2>div>b{display:block;margin-bottom:8px}
+.pt{display:grid;grid-template-columns:82px 1fr 82px 37px;align-items:center;gap:8px;padding:4px 0;font-size:13px;white-space:nowrap}
+#margin-drawer .m{background:var(--rule)}
+#margin-drawer .pt .m i{background:var(--trace)}
+#margin-drawer .mt .m i:not(.warn,.bad){background:var(--focus)}
+.pt .m,.mt .m{height:8px;border-radius:4px;background:var(--sky-2);overflow:hidden}
+.pt .m i,.mt .m i{display:block;height:100%;min-width:2px;border-radius:4px;background:var(--sky-deep)}
+.mt .m i.warn{background:var(--warn)}.mt .m i.bad{background:var(--bad)}
+.dr-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pt span:nth-child(3),.pt span:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
+.pt span:nth-child(4){color:var(--ink-2)}
+#vigor-ends{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
+#vigor-ends .dr-h{margin-bottom:5px}
+.endl{font-size:13px;font-variant-numeric:tabular-nums}
+.endl>div{display:grid;grid-template-columns:minmax(110px,.75fr) 1fr auto;gap:4px 14px;padding:7px 0}
+.endl>div+div{border-top:1px dashed var(--rule)}
+.endl span:last-child{color:var(--ink-2);text-align:right}
+
+/* ---- 出问题才出现 ---- */
+.alerts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.alert{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;background:var(--warn-soft);border:1.5px solid var(--line);box-shadow:0 2px 0 var(--lip);font-size:13.5px}
+.alert svg{width:16px;height:16px;color:var(--warn-ink)}
+.alert b{font-weight:700}
+.alert.bad{background:var(--bad-soft)}
+.alert.bad svg{color:var(--bad-ink)}
+
+/* ---- 一摞日子：选中的那天粗，别的天细，共用一条时间轴 ---- */
+.day{margin-top:14px;padding:13px 16px 10px;box-shadow:none;border:1px solid var(--wood-deep);border-radius:15px}
+.day-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:15px}
+.day-n{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:700}
+.day-n svg{width:18px;height:18px;color:var(--wood-deep)}
+.day-s{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 16px;margin:auto}
+.sm{display:inline-flex;align-items:baseline;gap:4px;font-size:15px;white-space:nowrap}
+.sm i{font-style:normal;font-size:12px;color:var(--ink-2)}
+.sm b{font-weight:700}
+.sm b+i{margin-left:6px}
+.sm svg{width:15px;height:15px;align-self:center}
+.nb{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:9px;background:var(--paper);border:1.5px solid var(--line);box-shadow:0 2px 0 var(--lip);cursor:pointer}
+.nb svg{width:12px;height:12px}
+.nb.txt{width:auto;padding:0 11px;font-size:13px}
+.nb:disabled{opacity:.32;box-shadow:none;cursor:default}
+.zm{display:inline-flex;gap:6px;margin-left:6px}
+.day .nb{box-shadow:none;border:1px solid var(--wood);color:var(--line)}
+.day .nb.more{width:auto;padding:0 5px;border:0;background:none;white-space:nowrap;font-size:13px}
+.day .nb.more:hover,.day-bill:hover{text-decoration:underline}
+.day .day-bill{padding:3px 6px;gap:4px}
+.stack{position:relative;display:grid;gap:7px}
+.tz{touch-action:pan-y}
+.tz.zoomed .band,.tz.zoomed .blk,.tz.zoomed .lanes svg{cursor:grab}
+.tz.drag,.tz.drag .band,.tz.drag .blk,.tz.drag .lanes svg{cursor:grabbing}
+.drow{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:10px;cursor:pointer}
+.drow.on{cursor:default;margin-bottom:5px}
+.dn{font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+.drow.on .dn{font-size:13px;font-weight:700;color:var(--ink)}
+.band{position:relative;height:9px;border-radius:5px;background:var(--paper-2);overflow:hidden;transition:height .18s ease}
+.drow:not(.on):hover .band{height:13px}
+.drow.on{--g:1px}
+.drow.on .band{height:36px;border-radius:7px;overflow:visible}
+.blk{position:absolute;top:0;bottom:0;left:calc(var(--x) + var(--g,0px));width:max(calc(var(--w) - 2*var(--g,0px)),1px);padding:0;border:0;border-radius:0;font-size:0;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;cursor:pointer}
+.blk.bg-face,.blk.bg-rest,.blk.bg-none,.blk.bg-down,.blk.bg-other{color:var(--ink)}
+.drow.on .blk{border-radius:6px;font-size:12.5px}
+.drow:not(.on) .blk{pointer-events:none}
+.drow.on .blk:hover,.blk.sel{outline:2px solid var(--line);outline-offset:1px;z-index:2}
+.mk,.now{display:none;position:absolute}
+.drow.on .mk,.drow.on .now{display:block}
+.mk{top:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--bad);border:2px solid var(--paper);z-index:3}
+.mk.aid{width:13px;height:8px;margin-left:-6.5px;border-radius:4px;background:#ffb7c9;border:1.5px solid var(--bad);transform:rotate(-30deg)}
+.now{top:-7px;bottom:-5px;width:2px;margin-left:-1px;border-radius:1px;background:var(--gold-deep);z-index:3}
+.now svg{position:absolute;left:-7px;top:-11px;width:16px;height:16px;color:var(--gold);--star-line:var(--line)}
+.axis{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;font-size:11px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.axis div{position:relative;height:15px}
+.axis i{position:absolute;font-style:normal;transform:translateX(-50%)}
+.axis i:first-child{transform:none}
+.axis i:last-child{transform:translateX(-100%)}
+.pop{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;padding:7px 10px;border-radius:9px;background:var(--sand);font-size:13px;overflow-wrap:anywhere}
+.pop b{font-weight:700}
+.pop span{color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* 色块说明、图例和统计常驻，走势可收起 */
+.tz{position:relative}
+.lanes{position:relative;margin:14px 0 10px;font-variant-numeric:tabular-nums}
+.lanes:not(:empty)::before{content:"";position:absolute;inset:-6px -9px;pointer-events:none;border-radius:12px;background:var(--graph-paper)}
+.lanes svg{display:block}
+.lanes .tl{position:relative;width:100%;height:auto;overflow:visible;cursor:crosshair}
+.tl-head{font-size:13px;font-weight:700;fill:var(--ink)}
+.tl-value{font-size:12px;fill:var(--ink-2)}
+.tl-note{font-size:11.5px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--graph-paper);stroke-linejoin:round;stroke-width:3px}
+.tl-key{fill:var(--ink);font-size:12px;font-weight:700}
+.tl-grid,.tl-mid{stroke:var(--graph-grid);stroke-dasharray:2 5;stroke-linecap:round}
+.tl-base{stroke:var(--graph-grid)}
+.tl-him{fill:var(--him)}.tl-her{fill:var(--her)}
+.tl-curve{fill:none;stroke:var(--trace);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.tl-curve.rim{stroke:var(--graph-paper);stroke-width:4.5}
+.tl-dot{stroke:var(--graph-paper);stroke-width:1.8;fill:var(--trace)}
+.tl-now{stroke:var(--gold-deep);stroke-width:1.3;stroke-dasharray:2 4;stroke-linecap:round}
+.xh{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-2);opacity:.45;pointer-events:none;z-index:4}
+.dd{flex:1;min-width:0}
+.dd-h{display:flex;align-items:center;gap:12px;padding-top:7px;margin-top:7px;border-top:1px dashed var(--wood)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 15px;padding:7px 0;font-size:12px;color:var(--ink-2)}
+.lg span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.lg i{width:10px;height:10px;border-radius:3px}
+.lg b{font-weight:500;color:var(--ink)}
+.led{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 16px}
+.led>div{white-space:nowrap}
+.led small{margin-right:4px;font-size:13px;color:var(--ink-2)}
+.led b{font-size:15px;font-weight:700}
+.led i{margin:0 3px 0 0;font-style:normal;font-size:12px;font-weight:400;color:var(--ink-2)}
+.led b+i{margin-left:8px}
+.tl-wrap{position:relative;margin-top:14px}
+.tl{display:block}
+.tl-lab{font-size:11.5px;fill:var(--ink-2)}
+.tl-tick{font-size:11px;fill:var(--ink-2);font-variant-numeric:tabular-nums}
+.tl-end{fill:var(--bad);stroke:var(--paper);stroke-width:2}
+.tl-spend{fill:var(--provider)}
+.tl-fold{font-size:11.5px;font-weight:700}.tl-fold.sleep{fill:#fff}.tl-fold.down{fill:var(--ink-2)}
+.tl-break{fill:none;stroke:var(--ink-3);stroke-width:1.3}
+.tl-nowstar{color:var(--gold);--star-line:var(--line)}
+.tl-cross{stroke:var(--ink);stroke-width:1;opacity:.45}
+.tip{position:absolute;top:2px;z-index:5;max-width:min(290px,100% - 8px);width:max-content;padding:9px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--wood);box-shadow:0 3px 10px #693d291a;font-size:12.5px;pointer-events:none;overflow-wrap:anywhere}
+.tip-h{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px}
+.tip-h b{margin-right:2px;font-size:14px;font-weight:700}
+.tip-h i{width:10px;height:10px;border-radius:3px}
+.tip-h span{margin-left:4px;color:var(--ink-2)}
+.tip-r{display:flex;gap:6px;margin-top:3px;color:var(--ink-2)}
+.tip-r b{font-weight:700;color:var(--ink)}
+.tip-r b:last-child{margin-left:auto}
+.tip-r.cost{padding-top:5px;margin-top:5px;border-top:1px dashed var(--wood)}
+.tip-r .provider-dot{align-self:center}
+.tip-r.bad span{color:var(--bad-ink)}
+.flt{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-top:10px;font-size:13px;overflow-wrap:anywhere}
+.flt svg{width:14px;height:14px;align-self:center}
+.flt span{color:var(--ink-2)}
+.flt b{font-weight:700}
+
+/* ---- 身体和机器 ---- */
+.balances{margin-bottom:16px}
+.wallets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 0 14px}
+.wallets>div{padding:0 22px;border-left:1px solid var(--rule)}
+.wallets>div:first-child{padding-left:0;border:0}
+.wallets strong,.wallets b{display:inline-flex;align-items:center;gap:8px}
+.wallets strong{display:flex;font-size:15px}
+.wallets b{font-size:23px;white-space:nowrap}
+.wallets b+b{margin-left:16px}
+.wallets small,.bal-note{font-size:12.5px;color:var(--ink-2);font-weight:400}
+.bal-note{border-top:1px solid var(--rule);padding-top:10px}
+@media(max-width:800px){
+  .wallets{grid-template-columns:1fr;padding:0 0 4px}
+  .wallets>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding:7px 0;border:0;border-top:1px solid var(--rule)}
+  .wallets strong{margin-right:auto;font-size:14px}
+  .wallets b,.wallets b+b{font-size:18px;margin:0}
+}
+.diag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.pc,.flts{min-width:0;padding:18px 22px;font-variant-numeric:tabular-nums}
+.pc h3,.flts h3{display:flex;align-items:center;gap:9px;margin:0 0 10px;font-size:16px}
+.pc h3 svg,.flts h3 svg{flex:none;width:28px;height:28px;padding:5px;border-radius:9px;background:var(--sand);color:var(--line)}
+.pc h3 span{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--ink-2);text-align:right}
+.kv{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr);align-items:baseline;gap:12px;padding:7px 0;overflow-wrap:anywhere}
+.kv+.kv{border-top:1px solid var(--rule)}
+.kv>span:first-child{color:var(--ink-2)}
+.kv>span:nth-child(2){text-align:right}
+.kv b{font-weight:700}
+.kv i{font-style:normal;color:var(--ink-2)}
+.kv .bad{color:var(--bad-ink)}
+.kv u{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--ok)}
+.kv u.bad{background:var(--bad)}
+.kv-sub{font-size:13px;color:var(--ink-2);padding:7px 0}
+.blk-tags{display:flex;flex-wrap:wrap;gap:7px}
+.blk-tags .tag{margin:0;padding:3px 8px;font-size:13px;overflow-wrap:anywhere}
+.blk-tags b{margin-left:3px;color:var(--ink)}
+.resources .loads{display:grid;grid-template-columns:4.5em repeat(3,minmax(0,1fr));align-items:center;padding:4px 0 10px}
+.resources .loads>div{border-left:1px solid var(--rule);text-align:center;line-height:1.3}
+.resources .loads span,.resources .capacity{font-size:12.5px;color:var(--ink-2)}
+.resources .loads b{display:block;margin-top:2px;font-size:18px}
+.resources .usage{padding:10px 0 3px;border-top:1px solid var(--rule);--fill:var(--mint)}
+.resources .usage+.usage{margin-top:7px;--fill:var(--focus)}
+.resources .usage.warn{--fill:var(--warn)}
+.resources .usage.bad{--fill:var(--bad)}
+.resources .level{display:grid;grid-template-columns:3.5em 1fr 4.2em;gap:8px;align-items:center}
+.resources .level strong{color:var(--ink)}
+.resources .level b{text-align:right;font-size:17px;line-height:1.3}
+.resources .track{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;position:relative}
+.resources .track i{display:block;height:100%;background:var(--fill)}
+.resources .track::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 2px),var(--paper) calc(10% - 2px) 10%)}
+.resources .capacity{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 8px;margin-top:4px}
+.resources .capacity b{color:var(--ink)}
+.mt{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:10px;padding:3px 0;font-size:13px;white-space:nowrap}
+.mt>span:first-child{color:var(--ink-2)}
+.mt em{font-style:normal;color:var(--ink-2)}
+.fr{display:grid;grid-template-columns:62px 84px minmax(0,1fr) auto;gap:12px;padding:8px 0;border-top:1px solid var(--rule);font-size:13.5px;overflow-wrap:anywhere}
+.fr:first-of-type{border-top:0}
+.fr span:first-child,.fr span:last-child{color:var(--ink-2);font-variant-numeric:tabular-nums}
+
+/* ---- 窄屏（手机）：同一套东西，竖着排 ---- */
+@media (max-width:700px){
+  .mon{padding:12px 12px 30px}
+  .top{display:flex;flex-wrap:wrap;gap:10px 12px;margin-bottom:10px}
+  .tabsnav{order:3;width:100%}
+  .tn{flex:1;justify-content:center;height:40px}
+  .btn span{display:none}
+  .btn{justify-content:center;width:40px;height:40px;padding:0}
+  .day{margin-top:12px;padding:12px 12px 10px}
+  .sm{font-size:14px}
+  .day-s{order:1;width:100%;justify-content:space-between;gap:4px 6px}
+  .day .day-bill{gap:2px;padding:4px}
+  .day-bill svg{display:none}
+  .pop{font-size:12px;gap:3px 8px}
+  .drow,.axis{grid-template-columns:30px minmax(0,1fr);gap:8px}
+  .drow{min-height:28px}
+  .drow.on .band{height:30px}
+  .nb{width:40px;height:40px}
+  .zm{margin-left:auto}
+  .diag{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
+  .pc,.flts{padding:15px 16px}
+  .kv{font-size:13.5px;gap:10px}
+}
+
+@media (max-width:700px) and (pointer:coarse){
+  .day .stack{gap:3px}
+  .day .drow{min-height:44px}
+  .day .zm .nb{width:44px;height:44px}
+}
+
+/* ---- 正式页面多出来的 ---- */
+.stamp.bad{color:var(--bad-ink)}
+.timer .late,.bad{color:var(--bad-ink)}
+.warn{color:var(--warn-ink)}
+
+.wk{display:inline-flex;gap:6px}
+#rows{display:contents}
+.tip-h i{flex:none}
+.mt .m i.warn{background:var(--warn)}
+.mt .m i.bad{background:var(--bad)}
+.diag.one{grid-template-columns:1fr}
+.tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--paper-2);border:1px solid var(--rule-2);font-size:12px;color:var(--ink-2)}
+.tag.warn{background:var(--warn-soft);color:var(--warn-ink)}
+.muted{color:var(--ink-2)}
+@media (max-width:700px){
+  .wk{display:none}
+  .tn{padding:0 8px;font-size:14px;white-space:nowrap}
+  .drawer{padding:14px}
+  .dr-2{grid-template-columns:1fr;gap:16px}
+  .dr-h{flex-wrap:wrap;gap:4px 12px}
+  .day-h{gap:6px}
+  .day-h #back{padding:0 6px}
+  .pt{grid-template-columns:72px 1fr 76px 34px;gap:5px}
+  .dd-h{flex-direction:column-reverse;align-items:flex-start;gap:5px}
+  .dd{width:100%}
+  .led{justify-content:space-between;gap:5px 9px}
+  .lg{gap:2px 9px}
+  .endl>div{grid-template-columns:auto 1fr}
+  .endl span:last-child{grid-column:1 / -1;text-align:left}
+  .fr{grid-template-columns:auto 1fr auto;gap:4px 8px}
+  .fr span:nth-child(3){grid-column:1 / -1;grid-row:2}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 1.5c.9 6.3 4.2 9.6 10.5 10.5-6.3.9-9.6 4.2-10.5 10.5-.9-6.3-4.2-9.6-10.5-10.5 6.3-.9 9.6-4.2 10.5-10.5z" fill="currentColor" stroke="var(--star-line,none)" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+<symbol id="i-ecg" viewBox="0 0 24 24"><path d="M2 13h4.5l2.2-6L12 18l2.6-7.5 1.4 2.5H22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-to" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.8 7.5 12 13.3l8.2-5.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-paw" viewBox="0 0 24 24"><g fill="currentColor"><ellipse cx="4.9" cy="10.6" rx="2.3" ry="3" transform="rotate(-24 4.9 10.6)"/><ellipse cx="9.5" cy="6" rx="2.4" ry="3.2" transform="rotate(-8 9.5 6)"/><ellipse cx="14.5" cy="6" rx="2.4" ry="3.2" transform="rotate(8 14.5 6)"/><ellipse cx="19.1" cy="10.6" rx="2.3" ry="3" transform="rotate(24 19.1 10.6)"/><path d="M12 11.3c3.3 0 6.1 2.7 6.1 5.8 0 2.2-1.7 3.5-3.7 3.5-1 0-1.6-.5-2.4-.5s-1.4.5-2.4.5c-2 0-3.7-1.3-3.7-3.5 0-3.1 2.8-5.800 6.1-5.800Z"/></g></symbol>
+<symbol id="s-bloom" viewBox="0 0 50 50"><path d="M17 15C12 -1 38 -3 33 15C50 7 54 31 37 30C49 43 27 55 25 37C21 55 -1 41 13 30C-5 30 2 7 17 15Z" fill="#fff5d7" stroke="#9a5834" stroke-width="2.2"/><circle cx="25" cy="25" r="8" fill="#ffca48" stroke="#ba7037" stroke-width="1.8"/></symbol>
+<symbol id="s-shine" viewBox="0 0 20 26"><path d="M10 0Q11 12 20 13Q11 14 10 26Q9 14 0 13Q9 12 10 0"/></symbol>
+<symbol id="s-hedge" viewBox="0 0 240 106"><path fill="var(--leaff)" d="M0 105V53Q27 38 44 76Q23 12 44 12Q65 9 68 66Q85 19 101 41Q107 55 82 79Q130 58 161 93Q196 84 225 105Z"/><path fill="var(--leaf)" d="M0 76Q22 66 49 94Q36 51 54 56Q65 56 69 89Q91 58 108 74Q115 86 95 95Q126 82 156 105H0Z"/><use href="#s-bloom" x="4" y="36" width="43" height="43"/><use href="#s-bloom" x="85" y="67" width="32" height="32"/><use href="#s-bloom" x="147" y="80" width="20" height="20"/></symbol>
+<symbol id="s-bulb" viewBox="0 0 28 43"><path d="M14 1V21" stroke="#a27653" stroke-width="2.7"/><circle cx="14" cy="31" r="12" fill="#ffc749" opacity=".2"/><rect x="8" y="18" width="12" height="9" rx="3" fill="#805849"/><ellipse cx="14" cy="31" rx="7.5" ry="9.2" fill="#ffdc77"/><ellipse cx="12" cy="29" rx="3" ry="4" fill="#fff8d8"/></symbol>
+<symbol id="s-to" viewBox="0 0 24 24"><path d="M3.5 12h16M13.5 5.5 20 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="s-ecg" viewBox="0 0 24 24"><path d="M2 12.5h4.5l2.5-6.5 4.5 12 2.5-5.500H22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="s-mail" viewBox="0 0 24 24"><path d="M3.5 6.500h17v11.5h-17zM4 7.500l8 6 8-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M8.5 4.5 16 12l-7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-chevl" viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M8 6h10v10M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-aid" viewBox="0 0 24 24"><g transform="rotate(-35 12 12)"><rect x="2" y="7.5" width="20" height="9" rx="4.5" fill="#ffb7c9" stroke="#dc4b3e" stroke-width="1.7"/><rect x="8.7" y="8.6" width="6.6" height="6.8" rx="1.3" fill="#fff" opacity=".9"/></g></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0V8zM12 16.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M7 6.5a7 7 0 1 0 10 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3L12 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.3v.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="mon">
+<header class="top">
+<div class="who"><img class="ava" src="/pet/avatar.webp" alt=""><b>生命体征</b></div>
+<nav class="tabsnav"><button type="button" class="tn on" data-view="her">她</button><button type="button" class="tn" data-view="body">身体和机器<u hidden></u></button></nav>
+<div class="top-r"><span class="stamp"><i class="live"></i><span id="stamp-t">读取中…</span></span><a class="btn" id="site-link" target="_blank" rel="noopener" hidden><span>作品</span><svg aria-hidden="true"><use href="#i-ext"/></svg></a></div>
+</header>
+<div class="alerts" id="alerts" hidden></div>
+
+<div class="view" data-view="her">
+<section class="pn her"><div id="sky"></div><div id="drawers">
+<div id="margin-drawer" class="drawer" data-for="margin" hidden></div>
+<div id="vigor-drawer" class="drawer" data-for="vigor" hidden>
+  <details class="trend-history" id="vigor-history"><summary></summary><div class="trend-content"></div></details>
+  <div id="vigor-ends"></div>
+</div>
+<div id="energy-drawer" class="drawer" data-for="energy" hidden>
+  <section class="bill">
+    <div class="bill-nav"><strong>每日 API 账单</strong>
+      <div class="bill-date-nav">
+        <button type="button" class="nb" data-bill="prev" aria-label="前一天"><svg aria-hidden="true"><use href="#i-chevl"/></svg></button>
+        <input type="date" id="bill-date" aria-label="选择账单日期">
+        <button type="button" class="nb" data-bill="next" aria-label="后一天"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <button type="button" class="nb txt" data-bill="today">今天</button>
+      </div>
+      <button type="button" data-bill="balance">查看当前余额 ›</button>
+    </div>
+    <div id="bill-items"></div>
+  </section>
+  <details class="trend-history" id="energy-history"><summary></summary><div class="trend-content"></div></details>
+</div>
+</div></section>
+<section class="pn day" id="day" hidden>
+<div class="day-h"><b class="day-n"></b><span class="wk"><button type="button" class="nb" id="wprev" aria-label="往前一周"><svg aria-hidden="true"><use href="#i-chevl"/></svg></button><button type="button" class="nb" id="wnext" aria-label="往后一周"><svg aria-hidden="true"><use href="#i-chev"/></svg></button></span><button type="button" class="nb txt" id="back" hidden>回今天</button>
+<span class="day-s" id="stamps"></span><span class="zm"><button type="button" class="nb" id="zout" aria-label="缩小" disabled><svg aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="nb" id="zin" aria-label="放大"><svg aria-hidden="true"><use href="#i-plus"/></svg></button></span></div>
+<button type="button" class="nb txt" id="days-retry" hidden>没读到前几天，点此重试</button>
+<div class="tz"><div class="stack"><div id="rows"></div><div class="axis"><span></span><div></div></div><div class="pop" hidden></div></div>
+<div class="lg"></div><div class="detail" id="day-curves"><div class="lanes"></div></div><i class="xh" hidden></i></div>
+<div class="dd-h"><div class="dd" id="dd"></div><button type="button" class="nb more" aria-expanded="true" aria-controls="day-curves">收起走势</button></div>
+</section>
+</div>
+
+<div class="view" data-view="body" id="body" hidden></div>
+</div>
+<script>
+// 两页：她（人、三根指针、一摞日子）、身体和机器。数全从 /api/vitals、/api/days 来，页面自己不存东西
+const TIDY = { big: "大睡", forced: "身体让的", hand: "换工具" };  // 整理是哪一种（自己整理的不标）
+const END = { rest: "体力到头 · 让歇", sleep: "精力到头 · 让睡", tidy: "脑子满了 · 让整理" };
+const WHERE = { core: "身体", perceive: "判断", plugin: "插件", browse: "逛网页", look: "看图", collect: "收藏", group: "群里",
+                cold_start: "冷启动", mind: "想", mouth: "嘴", deep: "深度档", capability: "能力", prediction: "预测账",
+                mood: "心情", awake: "想", reflex: "反射" };
+// 判断接口的几道题（dfy/core/judge.py）：身体那页的悬停用
+const JUDGE = { crisis: "是不是危机", finished: "他说完了没有", reanswer: "写好的话还接得上吗", keep_talking: "被插话后接着说吗",
+                interrupt: "是不是在打断她", unsaid: "思考里写好了没说", aside: "像旁白的那段发不发", sick: "病了没有",
+                important: "这张画面要不要送给她", to_her: "这段人声是不是对她说的", group_picture: "群里的图是哪一类" };
+// API 付钱给哪家，和各家的用途
+const PROVIDERS = { deepseek: "DeepSeek", openrouter: "OpenRouter", anthropic: "Anthropic", codex: "Codex 订阅", openai: "OpenAI", google: "Google", xai: "xAI" };
+const ROLES = { awake: "醒着想事", hand: "手脚执行", perceive: "判断", look: "看图", peek_read: "窥屏读字", hear: "听他的语音", listen: "替她听", relay: "替客户端问",
+                night_check: "夜里校对", helper: "子代理", picks: "各家推荐", web_search: "网页搜索", web_fetch: "抓网页", draw: "画画", compose: "作曲", animate: "动图",
+                reflex: "反射回复（旧内核）", deep: "深度档（旧身体）", mind: "想（旧身体）", mouth: "嘴（旧身体）", "?": "没记用途" };
+const APPS = { discord: "Discord", qq: "QQ", face: "当面", note: "纸条" };
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const DAY = 1440, DAY_MS = 864e5, MIN_SPAN = 60;
+// 活动归成几组：睡、整理、歇是一家（同一个蓝从深到浅）；订阅、B 站、油管、网页都算"逛"
+const GROUP = { sleep: "sleep", tidy: "tidy", rest: "rest", face: "face", chat: "chat", feeds: "wander", bili: "wander", youtube: "wander", browser: "wander",
+                studio: "studio", idle: "none", none: "none", other: "other" };
+const GROUPS = [["sleep", "睡觉"], ["tidy", "整理"], ["rest", "歇着"], ["face", "面对面"], ["chat", "和他聊"], ["wander", "逛"], ["studio", "在工作室"],
+                ["other", "别的"], ["none", "没在干什么"], ["down", "没在跑"]];
+const SHORT = { ...Object.fromEntries(GROUPS), studio: "工作室", none: "" };
+const DOING = ["face", "chat", "wander", "studio", "tidy", "other"], IDLE = ["sleep", "rest", "none", "down"];
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
+const dur = n => { n = Math.round(n); const h = Math.floor(n / 60), m = n % 60; return h ? `${h}时${m ? m + "分" : ""}` : `${m}分`; };
+const billMoney = v => v > 0 && v < .0001 ? "&lt;$0.0001" : `$${v.toFixed(4)}`;
+const tok = n => n >= 1e7 ? `${Math.round(n / 1e4).toLocaleString("en-US")} 万` : n >= 1e4 ? `${(n / 1e4).toFixed(1).replace(/\.0$/, "")} 万` : n.toLocaleString("en-US");
+const fx = v => v.toFixed(1);
+const clock = s => String(s || "").split(" ").at(-1);  // "11-21 00:02" 只留钟点
+const $ = id => document.getElementById(id), q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+const ic = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+// 刷新时内容没变的板块不重画：不打断悬停、不把输入框清掉
+const shown = new Map();
+const put = (el, html) => { if (shown.get(el) !== html) { shown.set(el, html); el.innerHTML = html; } };
+// 日期只当字符串（年-月-日）算，不经过浏览器所在的时区
+const dayMs = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+const addDays = (s, n) => new Date(dayMs(s) + n * DAY_MS).toISOString().slice(0, 10);
+const weekday = s => `周${WEEK[new Date(dayMs(s)).getUTCDay()]}`;
+const dayName = s => `${s.slice(5)} ${weekday(s)}`;
+
+let last = null;          // 最近一次的生命体征
+let todayIso = null;      // 她的今天（生活时区）
+let firstDay = null;      // 档案里第一天
+let endIso = null;        // 这一摞的最后一天；null 是今天
+let selected = null;      // 正在看哪天；null 是今天
+let win = [0, DAY];       // 时间轴现在看的是几点到几点（分钟）；七天共用
+let openDial = null;      // 点开了哪根指针
+const past = new Map();   // 过去的天，过完了就不会再变，取一次就够
+
+// ---- 一天的数据理一遍：每段归组、各组占了多久 ----
+const preps = new WeakMap();
+function prep(t) {
+  if (!t) return null;
+  if (preps.has(t)) return preps.get(t);
+  const end = t.now ?? DAY, mins = {};
+  const segs = t.segments.filter(s => s.from < end && s.to > s.from).map(s => ({ from: s.from, to: Math.min(s.to, end), g: GROUP[s.kind] || "other",
+    label: s.forced ? `${s.label} · 身体让的` : s.label, forced: !!s.forced }));
+  for (const s of segs) mins[s.g] = (mins[s.g] || 0) + s.to - s.from;
+  mins.down = Math.max(end - Object.values(mins).reduce((a, b) => a + b, 0), 0);
+  const d = { t, end, segs, mins, feel: t.feel || [], ends: t.ends || [], total: t.spend_total };
+  preps.set(t, d);
+  return d;
+}
+const dayData = iso => prep(iso === todayIso ? last?.today : past.get(iso));
+const viewing = () => selected ?? todayIso;
+const stackEnd = () => endIso ?? todayIso;
+function stackDays() {
+  const out = [];
+  for (let i = 0; i < (last?.strip_days || 7); i++) { const iso = addDays(stackEnd(), -i); if (firstDay && iso < firstDay) break; out.push(iso); }
+  return out;
+}
+// 走势上 m 这一分钟的体力、精力：前后两个点之间按直线取；范围外没有
+function feelAt(pts, m) {
+  if (!pts?.length || m < pts[0][0] || m > pts.at(-1)[0]) return null;
+  const i = pts.findIndex(p => p[0] >= m), b = pts[i], a = pts[Math.max(i - 1, 0)], k = b[0] > a[0] ? (m - a[0]) / (b[0] - a[0]) : 1;
+  return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+// 当前余额和每日用量共用同一套颜色。余额不随时间轴回溯。
+const providerColor = key => Object.hasOwn(PROVIDERS, key) ? `p-${key}` : "p-other";
+const providerDot = key => `<i class="provider-dot ${providerColor(key)}"></i>`;
+function balancePanel(balance) {
+  const cur = { CNY: "¥", USD: "$" };
+  const rows = balance?.rows.map(r => {
+    const key = r.who.toLowerCase();
+    const left = r.error ? `<span class="bad">${esc(r.error)}</span>` : r.left.map(l =>
+      `<b>${cur[l.currency] || esc(l.currency) + " "}${l.total.toFixed(key === "openrouter" ? 4 : 2)}`
+      + (l.granted ? `<small>含赠送 ${l.granted.toFixed(2)}</small>` : "") + "</b>").join("");
+    return `<div><strong>${providerDot(key)}${esc(r.who)}${key === "xai" ? "<small>账单估算</small>" : ""}</strong>${left}</div>`;
+  }).join("");
+  return `<section class="pn pc balances"><h3>API 当前余额<span>${balance?.checked ? esc(balance.checked) + " 更新" : ""}</span></h3>`
+    + (rows ? `<div class="wallets">${rows}</div><div class="bal-note">Google、OpenAI、Anthropic 的余额和 Codex 订阅余量暂未接入。</div>`
+      : balance ? "正在查询余额…" : "暂未接入余额查询") + "</section>";
+}
+function providers(t) {
+  const by = new Map();
+  for (const a of t.api) {
+    const f = by.get(a.provider) || { key: a.provider, name: PROVIDERS[a.provider] || a.provider, calls: 0, failed: 0, cost: 0, roles: [] };
+    f.calls += a.calls; f.failed += a.failed; f.cost += a.cost; f.roles.push(a);
+    by.set(a.provider, f);
+  }
+  return [...by.values()].sort((a, b) => b.cost - a.cost || b.calls - a.calls);
+}
+
+// ================= 她 =================
+// 房间跟着她的活动切换。离线和生病分别用灰色和暖黄色的屋外场景。
+// （照看这页的设备的钟，6 点到 18 点算白天，和她睡没睡无关：她白天也睡、夜里也醒着，睡没睡看的是画里的她）。
+// 她在干什么画成哪种样子由身体定（报告里的 activity.scene，和客户端屋里的同一份）
+const use = (id, cls = "", style = "") => `<svg class="${cls}"${style ? ` style="${style}"` : ""} aria-hidden="true"><use href="#${id}"/></svg>`;
+const dots = s => s.replace(/ · /g, '<i class="sep"></i>');  // 中间的分隔点画成一个小圆点（字体里的间隔号是全角的，太宽）
+const ROOM_BACK = `
+<svg class="wire" viewBox="0 0 280 74" aria-hidden="true"><path d="M0 -10Q114 84 279 -7" fill="none" stroke="#885943" stroke-width="3"/><g class="night-only"><use href="#s-bulb" x="29" y="15" width="27" height="43"/><use href="#s-bulb" x="75" y="32" width="24" height="38"/><use href="#s-bulb" x="123" y="37" width="21" height="32"/><use href="#s-bulb" x="169" y="30" width="26" height="42"/><use href="#s-bulb" x="220" y="14" width="24" height="38"/></g><g class="day-only"><path d="M40 17L57 55L72 29" fill="#ed8a7d"/><path d="M103 35L118 68L135 37" fill="#fff1b2"/><path d="M167 34L188 61L201 26" fill="#ec9b65"/></g></svg>
+<svg class="moon" viewBox="0 0 80 80" aria-hidden="true"><g class="night-only"><path d="M59 9C26 4 -3 44 20 65C43 86 77 64 75 37Q70 55 48 52C24 46 35 14 59 9" fill="#ffe4a2"/><use href="#s-shine" x="51" y="16" width="19" height="25" fill="#fff3b4"/></g><circle class="day-only" cx="40" cy="40" r="31" fill="#ffe89b"/></svg>
+<svg class="land" viewBox="0 0 1000 195" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--ridge)" d="M0 35Q82 20 195 85Q500 185 776 90Q920 53 1000 71V195H0Z"/><path fill="var(--hill)" d="M0 112Q174 47 319 135Q590 205 798 109Q910 54 1000 45V195H0Z"/><path fill="var(--grass)" d="M0 88Q125 84 311 168Q608 216 838 150Q934 124 1000 120V195H0Z"/></svg>
+  ${[[6, 16], [31, 7], [4, 65], [73, 17], [92, 73], [81, 13], [14, 68], [95, 25]].map(([x, y]) =>
+    use("i-star", "spark night-only", `left:${x}%;top:${y}%`)).join("")}`;
+function sky(d) {
+  const a = d.alive, act = d.activity, ss = d.session, t = ss || d.tick, core = d.boot?.kernel === "core", f = d.feel;
+  let scene = "", pic = "house", label, slips = "", timer = "", wait = [];
+  const text = (html, tiny) => `<div class="timer plain${tiny ? " tiny" : ""}"><span>${dots(html)}</span></div>`;
+  const slip = (s, warn) => `<span class="slip${warn ? " warn" : ""}">${s}</span>`;
+  if (!d.archive) {
+    label = d.reading == null ? "还没有档案" : "正在翻档案"; if (!a.ok) scene = "dead";
+    if (d.reading != null) timer = text(`${d.reading}%`);
+  }
+  else if (!a.ok) {
+    scene = "dead"; label = "可能挂了";
+    timer = text(a.last ? `${esc(a.last)} 停的 · ${esc(a.ago)}前在${esc(act.label)}` : "没有存活信号", true);
+  } else if (core && ss?.state === "sick") {
+    scene = "sick"; label = "病了"; slips = slip("等你", true);
+    timer = text(`${esc(f.sick.since)} 起 · ${esc(f.sick.for)}`, true);
+    wait = ['<span class="chip">scripts/heal.py</span>'];
+  } else {
+    label = act.label; pic = act.scene || "idle";
+    if (ss?.forced) slips = slip("身体让的", true);
+    else if (ss?.state === "tidy" && TIDY[ss.tidy]) slips = slip(TIDY[ss.tidy], ss.tidy === "forced");
+    if (act.company) {
+      timer = text(esc(act.for));
+      if (ss?.state === "resting") slips += slip("歇着");
+    } else if (ss?.state === "tidy") timer = `<div class="timer"><b>${ss.tidy_turns}</b><span class="bar"><i style="width:${clamp(ss.tidy_turns / ss.tidy_max * 100, 0, 100).toFixed(0)}%"></i></span><span>${ss.tidy_max} 轮</span></div>`;
+    else if (t?.next) {
+      const left = t.late ? `<span class="late">过了${esc(t.late_by)}</span>` : `<span>${t.next_in ? esc(t.next_in) : "就这会儿"}</span>`;
+      // 歇到、睡到几点有头有尾，画一条走着的条；醒着只知道下一次心跳
+      timer = (ss ? ss.until : act.until) ? `<div class="timer">${use("s-to")}<b>${clock(t.next)}</b><span class="bar"><i style="width:${Math.round((t.late ? 1 : t.progress ?? 0) * 100)}%"></i></span>${left}</div>`
+        : `<div class="timer beat">${use("s-ecg")}<b>${clock(t.next)}</b>${left}</div>`;
+    }
+    if (!timer && act.for) timer = text(esc(act.for));  // 没有到几点：写做了多久
+    if (!d.born) slips += slip("还没冷启动");
+    // 等着她的：有才冒出来
+    const w = d.waiting, groups = w.groups.reduce((n, g) => n + g.waiting, 0), tw = w.tool_waits || [];
+    const jobs = Object.entries(w.running || {}), count = jobs.reduce((n, [, num]) => n + num, 0);
+    wait = [d.pet?.facing && !act.company && ss?.state === "awake" && '<span class="chip">面对面</span>',
+            count && `<span class="chip" title="${jobs.map(([k, n]) => `${esc(ROLES[k] || k)} × ${n}`).join("、")}">后台 ${jobs.length === 1 ? esc(ROLES[jobs[0][0]] || jobs[0][0]) : ""}<b>${count}</b></span>`,
+            w.unread && `<span class="chip" title="没看的私信${w.oldest ? `，最早的等了${esc(w.oldest)}` : ""}">${use("s-mail")}<b>${w.unread}</b></span>`,
+            groups && `<span class="chip" title="${esc(w.groups.filter(g => g.waiting).map(g => `${g.name}${g.muted ? "（免打扰）" : ""} ${g.waiting}`).join("，"))}"><b>${groups}</b> 群里</span>`,
+            w.queued && `<span class="chip"><b>${w.queued}</b> 排着</span>`, w.held && `<span class="chip"><b>${w.held}</b> 攒着</span>`,
+            w.unheard && `<span class="chip"><b>${w.unheard}</b> 没听到</span>`,
+            tw.length && `<span class="chip" title="${esc(tw.map(x => `${x.tool}：${x.what}`).join("；"))}"><b>${tw.length}</b> 工具在等</span>`,
+            w.unanswered && `<span class="chip"><span>${dots(`没回 · ${esc(w.unanswered)}`)}</span></span>`].filter(Boolean);
+  }
+  const hour = new Date().getHours(), night = hour < 6 || hour >= 18;
+  if (!scene && night) scene = "night";
+  const dials = d.archive ? board(d) : "";
+  // 挂了、病了的房子用白天那张（一个褪灰、一个发黄）
+  const call = a.ok && ss?.state !== "sick" && d.pet?.call;
+  const sound = call && (call.see ? (call.hear ? "画面和声音" : "仅接通画面") : (call.hear ? "仅接通声音" : "通话无音画"));
+  return `<div class="sky ${scene}${pic === "house" ? " house" : ""}${dials ? "" : " alone"}"><div class="stage">${ROOM_BACK}
+    <img class="nook" src="/pet/${pic}_${scene === "night" ? "night" : "day"}.webp" alt="">
+    <div class="sign"><div class="face">
+      <div class="sign-clock">${ic("paw")}<time>${esc(d.now)}</time>${ic("paw")}</div>
+      <h1 class="title" title="${esc(label)}"><span>${esc(label)}</span></h1>${timer}
+      ${sound ? `<button type="button" class="call-state">${sound} ›</button>` : ""}
+    </div>${slips ? `<div class="slips">${slips}</div>` : ""}${use("s-bloom", "flower")}</div>
+    ${use("s-hedge", "hedge")}${use("s-hedge", "hedge right")}${dials}</div>
+    ${wait.length ? `<div class="chips" data-n="${wait.length}">${wait.join("")}</div>` : ""}</div>`;
+}
+
+// 以牌面实宽适配长活动名，仍放不下时保留完整悬停文字。
+function putSky(d) { put($("sky"), sky(d)); fitSigns(); }
+function fitSigns() {
+  const text = q("#sky .title span");
+  if (!text?.clientWidth) return;
+  text.style.fontSize = "";
+  if (text.scrollWidth > text.clientWidth) text.style.fontSize = `${Math.max(.6, text.clientWidth / text.scrollWidth)}em`;
+}
+let skyWidth = 0;
+new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== skyWidth) { skyWidth = w; fitSigns(); } }).observe($("sky"));
+document.fonts?.ready.then(fitSigns);
+document.fonts?.addEventListener?.("loadingdone", fitSigns);
+
+// 三根指针：一条圆角轨道、一颗金色圆钮（钮上一个肉垫，平涂加描边）。体力、精力两头垫浅黄、中间浅蓝；脑子的余量只有左头有事。
+// 快到头钮变橙、到头变红。轨道上那道深色是这一小时钮走过的路
+function board(d) {
+  const f = d.feel;
+  if (!f || !d.alive.ok) return "";
+  const t = d.today, was = feelAt(t.feel, t.now - 60);
+  const tone = v => v <= 0 || v >= 100 ? "bad" : v < 20 || v >= 80 ? "warn" : "";
+  const one = (k, name, val, stage, old, tn) => {
+    const margin = k === "margin", current = Math.round(val);
+    const change = old == null ? null : current - Math.round(old);
+    const diff = change == null ? "" : change === 0 ? "持平" : (change > 0 ? "↑ " : "↓ ") + Math.abs(change);
+    const trail = old == null ? "" : `<i class="trail" style="left:${Math.min(val, old)}%;width:${Math.abs(val - old)}%"></i>`;
+    const desc = `${name} ${current}${margin ? "%" : ""} · ${esc(stage)}${diff ? " · 近一小时 " + diff : ""}`;
+    return `<button type="button" class="dl${openDial === k ? " open" : ""}" data-k="${k}" aria-expanded="${openDial === k}" title="${desc}" aria-label="${desc}">
+      <strong>${name}<small>${esc(stage)}</small></strong>
+      <span class="rail${margin ? " one" : ""}">${trail}<i class="knob ${tn}" style="left:${clamp(val, 5, 95)}%">${ic("paw")}</i></span>
+      <b>${current}${margin ? "%" : ""}<small>${diff || "—"}</small></b></button>`;
+  };
+  return `<div class="board" aria-label="当前体征，箭头为近一小时的变化">
+    ${one("vigor", "体力", f.vigor, f.stages[0], was?.[0], tone(f.vigor))}
+    ${one("energy", "精力", f.energy, f.stages[1], was?.[1], tone(f.energy))}
+    ${one("margin", "脑子", f.margin, f.stages[2], f.margin_hour_ago, f.margin <= 0 ? "bad" : f.margin < 20 ? "warn" : "")}</div>`;
+}
+
+// 同一组实测点用于缩略图和展开图。只在相邻点之间圆滑连接，转折处收平，同一时刻的突变保留竖线。
+function trendPath(points) {
+  const slope = points.map(([x, y], i) => {
+    if (!i || i === points.length - 1) return 0;
+    const [x0, y0] = points[i - 1], [x1, y1] = points[i + 1];
+    if (x === x0 || x === x1 || (y - y0) * (y1 - y) <= 0) return 0;
+    const a = (y - y0) / (x - x0), b = (y1 - y) / (x1 - x);
+    return 2 * a * b / (a + b);
+  });
+  let path = `M0 ${fx(points[0][1])}`;
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1], [x, y] = points[i], dx = (x - x0) / 3;
+    path += dx === 0 ? `V${fx(y)}` : `C${fx(x0 + dx)} ${fx(y0 + slope[i-1] * dx)} ${fx(x - dx)} ${fx(y - slope[i] * dx)} ${fx(x)} ${fx(y)}`;
+  }
+  return path;
+}
+
+function trendChart(key, points, ticks, ends = []) {
+  const tokens = key === "margin", values = [...points.map(p => p[1]), ...ends.map(() => 0)];
+  const min = Math.min(...values), max = Math.max(...values), range = max - min;
+  // 体征至少显示两格，轻微波动不会被放大成满幅跳动。上下文以千个 token 为一档。
+  const step = tokens ? Math.ceil((range + 1000) / 2000) * 1000 : [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50].find(s => s * 2 >= Math.min(100, range + 1));
+  const unit = tokens ? 1000 : 1;
+  const middle = clamp(Math.round((min + max) / (2 * unit)) * unit, step, tokens ? Infinity : 100 - step);
+  const fmt = v => tokens ? tok(v) : String(+v.toFixed(1));
+  const y = v => (middle + step - v) / (step * 2) * 100;
+  const path = trendPath(points.map(([pos, value]) => [pos, y(value)]));
+  const svg = `viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"`;
+  const spark = `<svg class="sparkline" ${svg}><path class="trend-line" d="${path}"/></svg>`;
+  const rules = [middle + step, middle, middle - step].map((v, i) =>
+    `<span class="trend-rule" style="top:${i * 50}%"><span>${fmt(v)}</span></span>`).join("");
+  const times = ticks.map(([pos, time]) => `<span class="trend-time" style="left:${pos}%">${esc(time)}</span>`).join("");
+  const first = values[0], last = points.at(-1)[1];
+  const plot = `<div class="trend" role="img" aria-label="${esc(ticks[0][1])} 到 ${esc(ticks.at(-1)[1])}，${fmt(first)} 到 ${fmt(last)}"><div class="trend-plot">
+      ${rules}${times}
+      <svg ${svg}><path class="trend-line" d="${path}"/></svg>
+      <span class="trend-start" style="top:${y(first)}%" title="${fmt(first)}"></span>
+      ${ends.map(e => `<span class="trend-limit" style="top:${y(0)}%;left:${e.pos}%" title="${esc(e.label)}"></span>`).join("")}
+      <span class="trend-end" style="top:${y(last)}%"><b>${fmt(last)}</b></span>
+    </div></div>`;
+  return { spark, plot, from: fmt(first), to: fmt(last) };
+}
+
+function recentTrend(t, key) {
+  const i = key === "vigor" ? 1 : 2, hi = t.now;
+  if (t.feel.length < 2) return null;
+  const lo = Math.max(hi - 180, t.feel[0][0]);
+  if (hi <= lo) return null;
+  // 长睡时可能只有睡前和现在两个点，按日图同样的方式补出左端。
+  const x = m => (m - lo) / (hi - lo) * 100;
+  const points = [[0, feelAt(t.feel, lo)[i - 1]], ...t.feel.filter(p => p[0] > lo).map(p => [x(p[0]), p[i]])];
+  const divisions = hi - lo >= 3 ? [0, 1/3, 2/3, 1] : [0, 1];
+  const ticks = divisions.map(k => [100 * k, hm(lo + (hi - lo) * k)]);
+  const ends = t.ends.filter(e => e.what === (i === 1 ? "rest" : "sleep") && e.at >= lo && e.at <= hi)
+    .map(e => ({ pos: x(e.at), label: END[e.what] }));
+  return trendChart(key, points, ticks, ends);
+}
+
+// 点开一根指针：体力是走势和到头记录，精力是花费和大睡，脑子是上下文
+const opened = new Set();  // 花费里点开的哪几家
+const billCalls = a => a.calls.toLocaleString("en-US") + " 次" + (a.failed ? ` <span class="bad">失败 ${a.failed}</span>` : "");
+function billDetail(a) {
+  const hit = a.tokens_in ? `（${(a.cache_hit / a.tokens_in * 100).toFixed(1)}%）` : "";
+  const usage = [a.tokens_in && `输入 ${tok(a.tokens_in)}`, a.cache_hit && `缓存命中 ${tok(a.cache_hit)}${hit}`,
+    a.tokens_out && `输出 ${tok(a.tokens_out)}`].filter(Boolean);
+  return `<div class="sub"><div class="sub-head"><b>${esc(ROLES[a.role] || a.role)}</b><span class="bill-calls">${billCalls(a)}</span><b>${billMoney(a.cost)}</b></div>`
+    + `<div class="sub-info"><span>${esc(a.model)}</span>${usage.map(x => `<span>${x}</span>`).join("")}</div></div>`;
+}
+function billItems(day) {
+  if (!day) return $("days-retry").hidden ? "<p>正在读取这一天的账单…</p>"
+    : '<p>没读到账单</p><button type="button" class="nb txt" data-bill="retry">重新读取</button>';
+  const fam = providers(day.t), calls = fam.reduce((n, p) => n + p.calls, 0), energy = day.t.energy_spent;
+  const head = `<div class="bill-total"><b>${billMoney(day.total)}</b><span>${calls.toLocaleString("en-US")} 次调用</span>${energy != null ? `<span>精力消耗 ${energy}</span>` : ""}</div>`;
+  if (!fam.length) return head + "<p>这一天没有 API 调用记录</p>";
+  const total = fam.reduce((n, p) => n + p.cost, 0);
+  const share = total ? `<div class="share" aria-hidden="true">${fam.filter(p => p.cost > 0).map(p =>
+    `<i class="${providerColor(p.key)}" style="width:${p.cost / total * 100}%" title="${esc(p.name)} ${billMoney(p.cost)}"></i>`).join("")}</div>` : "";
+  const rows = fam.map(p => {
+    const on = opened.has(p.key), pct = total ? p.cost / total * 100 : 0;
+    return `<button type="button" class="bill-line fam" data-fam="${esc(p.key)}" aria-expanded="${on}"><span class="bill-name">${ic("chev","chev")}${providerDot(p.key)}${esc(p.name)}</span>`
+      + `<span class="bill-calls">${billCalls(p)}</span><span class="bill-share"><i class="${providerColor(p.key)}" style="--part:${pct}%"></i>${pct ? (pct < .1 ? "&lt;0.1" : pct.toFixed(1)) + "%" : "—"}</span><b>${billMoney(p.cost)}</b></button>`
+      + (on ? p.roles.map(billDetail).join("") : "");
+  }).join("");
+  return head + share + '<div class="bill-line bill-legend"><span>点开看明细</span><span>调用</span><span>占比</span><span>花费</span></div>' + rows;
+}
+// 日期控件常驻，自动刷新只更新数字，选日期时不会把日历关掉。
+function renderBill() {
+  if (openDial !== "energy") return;
+  const iso = viewing(), date = $("bill-date");
+  date.min = firstDay || todayIso;
+  date.max = todayIso;
+  if (date.value !== iso) date.value = iso;
+  q('[data-bill="prev"]').disabled = iso <= date.min;
+  q('[data-bill="next"]').disabled = q('[data-bill="today"]').disabled = iso === todayIso;
+  put($("bill-items"), billItems(dayData(iso)));
+}
+function renderDrawers(d) {
+  const active = d.archive && (openDial === "energy" || d.feel && d.alive.ok) ? openDial : null;
+  for (const panel of qa("#drawers .drawer")) panel.hidden = panel.dataset.for !== active;
+  if (!active) return;
+  if (active === "margin") return put($("margin-drawer"), contextDrawer(d.context));
+
+  // 只替换摘要和图形，轮询或翻账单时保留 details 的开合状态。
+  const f = d.feel, t = d.today, vigor = active === "vigor";
+  const history = $(`${active}-history`);
+  history.hidden = !f || !d.alive.ok;
+  if (history.hidden) return;
+  const trend = recentTrend(t, active);
+  let note;
+  if (vigor) {
+    const warm = f.rest_warmup;
+    note = [f.brief && `<span class="tag${f.pace_slow ? " warn" : ""}">${esc(f.brief)}${f.pace_slow ? " · 节律放慢" : ""}</span>`,
+      warm && `<span class="tag${warm.active ? "" : " warn"}">${warm.active ? `体力回得最快（歇满 ${warm.total}m）` : `体力越回越快 · 还差 ${esc(warm.left)}`}</span>`].filter(Boolean).join("");
+    const ends = f.ends.map(e => `<div><b>${esc(e.at)}</b><span>${END[e.what] || esc(e.what)}</span><span>${e.over ? `${clock(e.over)} 结束 · 体力 ${e.over_vigor} · 精力 ${e.over_energy}` : "还没结束"}</span></div>`).join("");
+    put($("vigor-ends"), `<div class="dr-h"><b>今天到头 ${t.ends.length} 次</b><span>最近记录</span></div><div class="endl">${ends || "之前没到过头"}</div>`);
+  } else {
+    const n = d.night;
+    note = [n.big ? `大睡 ${esc(n.big)}` : "还没睡过大觉", n.slept && `睡了${esc(n.slept)}`, n.awake_for && `醒了${esc(n.awake_for)}`,
+      n.missed && `<span class="warn">${esc(n.missed)} 那觉没整理完</span>`].filter(Boolean).join(" · ");
+  }
+  const label = vigor ? "体力" : "当前精力";
+  const value = trend ? `${trend.from} → <strong>${trend.to}</strong>` : `<strong>${f[active]}</strong>`;
+  put(history.querySelector("summary"), `<b>${label} ${value}</b>${note ? `<span class="trend-note">${note}</span>` : ""}
+    <span class="trend-toggle">${trend ? trend.spark : ""}近三小时走势 ${ic("chev", "chev")}</span>`);
+  put(history.querySelector(".trend-content"), trend ? trend.plot : "暂时没有足够的走势记录");
+}
+function contextDrawer(c) {
+  const x = c?.detail;
+  let ctx = '<div class="dr-h"><span>现在没有会话</span></div>';
+  if (x) {
+    const PARTS = [["system", "系统提示"], ["results", "工具结果"], ["thought", "她的思考"], ["calls", "工具参数"], ["stimulus", "推给她的"], ["said", "她说的"]];
+    const sum = Object.values(x.chars).reduce((a, b) => a + b, 0), tr = x.trend;
+    let chart = "";
+    if (tr.length > 1) {
+      const pos = i => i * 100 / (tr.length - 1);
+      const ticks = [0, tr.length - 1].map(i => [pos(i), tr[i][0]]);
+      chart = trendChart("margin", tr.map((p, i) => [pos(i), p[1]]), ticks).plot;
+    }
+    const cache = x.cache?.in ? ` · 缓存 ${Math.floor(x.cache.hit / x.cache.in * 100)}%` : "";
+    const mb = b => `${(b / 1e6).toFixed(1)} MB`;
+    const bRatio = c.bytes_ratio || 0, bTone = bRatio >= 1 ? "bad" : c.trim_bytes && c.bytes >= c.trim_bytes ? "warn" : "";
+    const imgBar = c.force_bytes ? `<div class="mt"><span>图片</span><div class="m"><i class="${bTone}" style="width:${(clamp(bRatio, 0, 1) * 100).toFixed(1)}%"></i></div><span>${mb(c.bytes || 0)} <em>/ ${(c.force_bytes / 1e6).toFixed(0)} MB${x.images_now ? ` · ${x.images_now} 张` : ""}</em></span></div>` : "";
+    const ctxTags = [x.image_trims && `<span class="tag">卸旧图 ${x.image_trims} 次</span>`,
+                     x.content_risks && `<span class="tag warn">撞审遮蔽 ${x.content_risks} 次</span>`].filter(Boolean).join("");
+    ctx = `<div class="dr-h"><b>${tok(c.tokens)} / ${tok(c.force)}</b><span>${esc(x.since)} 起 ${x.turns} 轮${cache}</span></div>${ctxTags ? `<div class="dr-tags">${ctxTags}</div>` : ""}<div class="dr-2"><div><b>上下文用量</b>${chart}${imgBar}</div>
+      <div><b>内容构成</b>${PARTS.filter(([k]) => x.chars[k]).map(([k, name]) => `<div class="pt"><span>${name}</span><div class="m"><i style="width:${(x.chars[k] / sum * 100).toFixed(1)}%"></i></div><span>${x.chars[k].toLocaleString("en-US")} 字</span><span>${Math.round(x.chars[k] / sum * 100)}%</span></div>`).join("")}</div></div>`;
+  }
+  return ctx;
+}
+
+// 出问题才出现
+function alerts(d) {
+  const out = [];
+  if (d.archive) {
+    if (d.session?.late) out.push(["bad", "会话", `${clock(d.session.next)} 该有动静，过了${d.session.late_by}`]);
+    if (d.tick?.late) out.push(["bad", "心跳", `${clock(d.tick.next)} 该跳，过了${d.tick.late_by}`]);
+    for (const [k, ok] of Object.entries(d.computer.plugins)) if (!ok) out.push(["warn", k, "连不上"]);
+    for (const [app, at] of Object.entries(d.faults.send_failures || {})) out.push(["warn", APPS[app] || app, `${at} 有消息没发出去`]);
+    if (d.faults.perceiver_switches_today) out.push(["warn", "判断层", `今天退到替身 ${d.faults.perceiver_switches_today} 次`]);
+    const judged = d.today.counts?.judge_failed;
+    if (judged) out.push(["warn", "判断接口", `${judged} 次没判成`]);  // 没判成按"否"走：危机也判不出来，所以单独提
+  }
+  if (d.qq && !d.qq.ok) {
+    const why = !d.qq.connected ? `连不上${d.qq.error ? `（${d.qq.error}）` : ""}`
+      : d.qq.online === false ? "账号不在线（可能被踢下线，需重新扫码或更新版本）"
+      : d.qq.login_stale && !d.qq.stale ? "登录状态未确认"
+      : `状态已过 ${d.qq.ago || ""} 没刷新`;
+    out.push(["bad", "QQ", why]);
+  }
+  return out.map(([c, k, v]) => `<div class="alert ${c}">${ic("warn")}<b>${esc(k)}</b>${esc(v)}</div>`).join("");
+}
+
+// ---- 一摞日子：每天一条 0–24 点的色带，共用一条时间轴（win）。选中的那天粗，别的天细 ----
+const bandOf = row => row.querySelector(".band");
+const onRow = () => q(".drow.on");
+const stepOf = (span, W) => span === DAY ? 360 : [5, 10, 15, 30, 60, 120, 180, 360].find(s => s / span * W >= 64) || 360;
+// 这一段时间压成大块：一格里"在做事"的占到两成就算它，不然算占得最多的那样；连着一样的并起来。
+// 一格多长跟着缩放走：看全天是十分钟一格，放大以后五分钟、两分钟、一分钟
+function blocks(d, a, b, bin) {
+  const out = [], segs = d.segs, end = Math.min(b, d.end);
+  // 强制休息、强制睡眠的边界不取整，避免短暂强制被一整格的陪伴盖住。
+  const cuts = segs.filter(s => s.forced).flatMap(s => [s.from, s.to]);
+  for (let m = Math.floor(a / bin) * bin, i = 0, c = 0; m < end;) {
+    while (c < cuts.length && cuts[c] <= m) c++;
+    const hi = Math.min((Math.floor(m / bin) + 1) * bin, cuts[c] ?? d.end, d.end), own = {};
+    let cov = 0;
+    while (i < segs.length && segs[i].to <= m) i++;
+    for (let j = i; j < segs.length && segs[j].from < hi; j++) {
+      const s = segs[j], n = Math.min(s.to, hi) - Math.max(s.from, m);
+      if (n > 0) { own[s.g] = (own[s.g] || 0) + n; cov += n; }
+    }
+    own.down = Math.max(hi - m - cov, 0);
+    const top = keys => keys.map(k => [k, own[k] || 0]).sort((x, y) => y[1] - x[1])[0];
+    const doing = top(DOING), g = doing[1] >= (hi - m) * 0.2 ? doing[0] : top(IDLE)[0], p = out.at(-1);
+    const forced = !!segs[i]?.forced && segs[i].from <= m;
+    if (p && p.g === g && p.forced === forced) p.to = hi; else out.push({ from: m, to: hi, g, forced });
+    m = hi;
+  }
+  return out;
+}
+
+function renderDay() {
+  if (!last?.archive || !todayIso) return;
+  const days = stackDays(), view = viewing(), d = dayData(view), isToday = view === todayIso;
+  renderBill();
+  put(q(".day-n"), ic("paw") + (isToday ? "今天" : dayName(view)));
+  $("back").hidden = isToday && stackEnd() === todayIso;
+  $("wprev").disabled = !firstDay || addDays(stackEnd(), -days.length) < firstDay;
+  $("wnext").disabled = stackEnd() >= todayIso;
+  // 未读是此刻的数，只放在今天。
+  const c = d?.t.counts || {};
+  const apps = dir => Object.keys(APPS).filter(a => c[`${dir}:${a}`]).map(a => `${APPS[a]} ${c[`${dir}:${a}`]}`).join("，");
+  put($("stamps"), !d ? "" : `<span class="sm" title="${esc(`他：${apps("in") || 0}；她：${apps("out") || 0}`)}"><i>他</i><b>${d.t.in.length}</b><i>她</i><b>${d.t.out.length}</b></span><button type="button" class="sm day-bill" title="查看这一天的 API 账单"><i>每日账单</i><b>${billMoney(d.total)}</b>${ic("chev")}</button>`
+    + `<span class="sm"><i>故障</i><b>${d.t.errors.length}</b></span>`
+    + (isToday ? `<span class="sm" title="当前未读私信"><i>未读</i><b>${last.waiting.unread}</b></span>` : ""));
+  // 行：新的在上；不是今天这一周时，行首写日期
+  const rows = $("rows"), key = days.join() + "|" + view + "|" + todayIso;
+  if (rows.dataset.key !== key) {
+    q(".pop").hidden = q(".xh").hidden = true;
+    rows.dataset.key = key;
+    rows.innerHTML = days.map(iso => `<div class="drow${iso === view ? " on" : ""}" data-day="${iso}" role="button" tabindex="0"><span class="dn">${stackEnd() === todayIso ? weekday(iso) : iso.slice(5)}</span><div class="band"></div></div>`).join("");
+  }
+  if (!d) {
+    // 本周还没读到时，不能在新日期下留着上一天的图和数字。
+    put(q(".lanes"), "");
+    put(q(".lg"), "");
+    put($("dd"), "");
+  }
+  paint();
+  renderDetail();
+}
+
+function bandInfo(d, from, to, label) {
+  const pop = q(".pop"), count = arr => arr.filter(m => m >= from && m < to).length;
+  const f0 = feelAt(d.feel, from), f1 = feelAt(d.feel, to);
+  put(pop, `<b>${hm(from)}–${hm(to)}</b><b>${esc(label)}</b><span>${dur(to - from)}</span><span>他 ${count(d.t.in)} · 她 ${count(d.t.out)}</span>`
+    + (f0 && f1 ? `<span>体力 ${Math.round(f0[0])} → ${Math.round(f1[0])}</span>` : ""));
+  pop.hidden = false;
+}
+
+function paint() {
+  const rows = qa(".drow");
+  if (!rows.length) return;
+  const [a, b] = win, span = b - a, pc = m => `${((m - a) / span * 100).toFixed(3)}%`;
+  const W = bandOf(rows[0]).clientWidth || 1000, bin = [1, 2, 5, 10].find(x => x * W / span >= 6) || 10;
+  for (const row of rows) {
+    const d = dayData(row.dataset.day);
+    let html = "";
+    if (d) {
+      if (row.classList.contains("on")) {
+        const latest = d.segs.findLast(s => s.from < b && s.to > a);
+        if (latest) bandInfo(d, latest.from, latest.to, latest.label);
+        else q(".pop").hidden = true;
+      }
+      for (const k of blocks(d, a, b, bin)) {
+        const x0 = Math.max(k.from, a), x1 = Math.min(k.to, b);
+        if (x1 <= x0) continue;
+        const nm = SHORT[k.g] || "", fits = nm && (x1 - x0) / span * W >= nm.length * 13 + 14;
+        html += `<button type="button" class="blk bg-${k.g}${k.forced ? " forced" : ""}" aria-label="${hm(k.from)}–${hm(k.to)} ${nm || "空闲"}${k.forced ? " · 身体让的" : ""}" style="--x:${pc(x0)};--w:${((x1 - x0) / span * 100).toFixed(3)}%" data-b="${k.from}|${k.to}|${k.g}|${bin}">${fits ? nm : ""}</button>`;
+      }
+      // 到头、故障的小记号：挨得太近的只留一个
+      const marks = (arr, cls) => { let prev = -1e9; return arr.filter(m => m >= a && m <= b && m - prev > span / 110 && (prev = m, true)).map(m => `<i class="mk ${cls}" style="left:${pc(m)}"></i>`).join(""); };
+      html += marks(d.ends.map(e => e.at), "end") + marks(d.t.errors.map(e => e.at), "aid");
+      if (d.t.now != null && d.t.now >= a && d.t.now <= b) html += `<i class="now" style="left:${pc(d.t.now)}"><svg aria-hidden="true"><use href="#i-star"/></svg></i>`;
+    }
+    put(bandOf(row), html);
+  }
+  // 统一写几点几分，放大后加密刻度
+  const step = stepOf(span, W);
+  let ax = "";
+  for (let m = Math.ceil(a / step) * step; m <= b; m += step) {
+    const f = (m - a) / span;
+    ax += `<i style="left:${(f * 100).toFixed(2)}%;transform:translateX(${f < .03 ? 0 : f > .97 ? -100 : -50}%)">${hm(m)}</i>`;
+  }
+  put(q(".axis div"), ax);
+  $("zout").disabled = span >= DAY;
+  $("zin").disabled = span <= MIN_SPAN;
+  q(".tz").classList.toggle("zoomed", span < DAY);
+  paintLanes();
+}
+
+const hourlyCosts = (t, h) => Object.entries(t.spend_api).map(([k, hours]) => [k, hours[h]]).filter(([, v]) => v > 0);
+// 点开以后底下那几道：他和她的消息、体力和精力、故障、每小时花的钱。横轴就是上面色带的那条，所以上下对得齐
+// 缩放时保持消息柱可辨认。提示和柱子用相同的分段，横轴与七天色带对齐。
+const msgStep = (span, width) => [1, 2, 5, 10, 15, 20, 30].find(n => n * width / span >= 4) || 30;
+function paintLanes() {
+  const lanes = q(".lanes"), row = onRow(), d = row && dayData(row.dataset.day);
+  if (q(".detail").hidden || !d) return;
+  const t = d.t, [a, b] = win, span = b - a;
+  const sr = lanes.getBoundingClientRect(), br = bandOf(row).getBoundingClientRect(), L = br.left - sr.left, PW = br.width, W = sr.width;
+  if (!PW) return;
+  const x = m => L + (clamp(m, a, b) - a) / span * PW, inside = m => m >= a && m <= b;
+  const step = stepOf(span, PW), now = t.now != null && inside(t.now), compact = PW < 450;
+  const text = (px, y, value, cls = "tl-tick", anchor = "start") => `<text x="${fx(px)}" y="${fx(y)}" text-anchor="${anchor}" class="${cls}">${value}</text>`;
+  const lab = (y, value) => text(L - 8, y + 4, value, "tl-lab", "end");
+  const head = (y, title, note) => text(0, y, title, "tl-head") + text(W - 1, y, note, "tl-value", "end");
+  const rule = (y, cls) => `<path d="M${fx(L)} ${y}H${fx(W)}" class="${cls}"/>`;
+  const grid = (y, height) => {
+    let html = "";
+    for (let m = Math.ceil(a / step) * step; m <= b; m += step)
+      html += `<path d="M${fx(x(m))} ${y}v${height}" class="tl-grid"/>`;
+    if (now) html += `<path d="M${fx(x(t.now))} ${y}v${height}" class="tl-now"/>`;
+    return html;
+  };
+  // 消息共用一把线性尺，中心线上方是他，下方是她。
+  const bin = msgStep(span, PW), mid = 49;
+  const messages = values => {
+    const slots = new Map();
+    for (const m of values.filter(inside)) {
+      const start = Math.floor(m / bin) * bin;
+      slots.set(start, (slots.get(start) || 0) + 1);
+    }
+    return slots;
+  };
+  const him = messages(t.in), her = messages(t.out), peak = Math.max(1, ...him.values(), ...her.values());
+  let s = head(18, `消息 · 每 ${bin} 分钟`, `他 ${t.in.filter(inside).length} 条　她 ${t.out.filter(inside).length} 条`);
+  s += grid(mid - 20, 40) + rule(mid, "tl-base") + lab(mid - 10, "他") + lab(mid + 10, "她");
+  for (const [counts, up] of [[him, true], [her, false]]) {
+    for (const [start, count] of counts) {
+      const width = clamp(x(start + bin) - x(start) - 1, 2, 12), height = Math.max(2, 16 * count / peak);
+      const cx = clamp((x(start) + x(start + bin)) / 2, L + width / 2, W - width / 2);
+      s += `<rect x="${fx(cx - width / 2)}" y="${fx(up ? mid - height - 1 : mid + 1)}" width="${fx(width)}" height="${fx(height)}" rx="${Math.min(4,width/2)}" class="${up ? "tl-him" : "tl-her"}"/>`;
+    }
+  }
+  for (const [sa, sb] of t.sick || []) if (sb > a && sa < b) s += `<rect x="${fx(x(sa))}" y="${mid + 21}" width="${fx(Math.max(x(Math.min(sb, d.end)) - x(sa), 2))}" height="3" rx="1.5" fill="var(--warn)"/>`;
+  // 指针保留真实折点；两条线都显示所选窗口末尾的读数。
+  let y = mid + 28;
+  const lo = Math.max(a, d.feel[0]?.[0]), hi = Math.min(b, d.feel.at(-1)?.[0]);
+  if (hi > lo) {
+    const edge = m => [m, ...feelAt(d.feel, m)];
+    const pts = [edge(lo), ...d.feel.filter(p => p[0] > lo && p[0] < hi), edge(hi)], end = pts.at(-1);
+    const height = compact ? 70 : 78, base = y + height + 39, fy = v => base - clamp(v, 0, 100) * height / 100;
+    s += head(y + 17, W < 360 ? "" : "体力与精力", (now && W >= 320 ? "当前 " : "") + hm(hi));
+    s += grid(y + 32, height + 14);
+    for (const v of [100, 50, 0]) s += rule(fy(v), "tl-mid") + lab(fy(v), v);
+    for (const [i, key, name] of [[1, "vigor", "体力"], [2, "energy", "精力"]]) {
+      const px = (W < 360 ? 0 : 86) + (i - 1) * 76;
+      const line = pts.map(p => `${fx(x(p[0]))},${fx(fy(p[i]))}`).join(" ");
+      s += `<g class="${key}">
+        <circle cx="${px + 4}" cy="${y + 13}" r="3.8" fill="var(--trace)"/>
+        ${text(px + 14, y + 17, name + " " + Math.round(end[i]), "tl-key")}
+        <defs><polyline id="trace-${key}" points="${line}"/></defs>
+        <use href="#trace-${key}" class="tl-curve rim"/><use href="#trace-${key}" class="tl-curve"/></g>`;
+    }
+    // 末尾读数接近时放大后面的圆点，保留两个颜色。
+    for (const [i, key] of [[1,"vigor"], [2,"energy"]]) {
+      const r = i === 1 && Math.abs(fy(end[1]) - fy(end[2])) < 7 ? 7 : 4;
+      s += `<circle cx="${fx(x(hi))}" cy="${fx(fy(end[i]))}" r="${r}" class="tl-dot ${key}"/>`;
+    }
+    for (const e of d.ends) if ((e.what === "rest" || e.what === "sleep") && e.at >= lo && e.at <= hi)
+      s += `<circle cx="${fx(x(e.at))}" cy="${base}" r="4" class="tl-end"><title>${END[e.what]}</title></circle>`;
+    y = base + 15;
+  }
+  if (t.errors.length) {
+    s += lab(y + 12, "故障") + t.errors.filter(e => inside(e.at)).map(e => `<use href="#i-aid" x="${fx(x(e.at) - 7)}" y="${y + 5}" width="14" height="14"/>`).join("");
+    y += 24;
+  }
+  // 整点账单只按小时汇总。缩放边缘的柱子仍然对应完整小时，不把金额按分钟摊开。
+  const hours = [];
+  for (let h = Math.floor(a / 60); h < Math.ceil(b / 60) && h < 24; h++) if (t.spend_by_hour[h]) hours.push(h);
+  const top = Math.max(0, ...hours.map(h => t.spend_by_hour[h])), base = y + 88;
+  s += head(y + 17, "每小时花费", top ? `最高 ${billMoney(top)}` : "暂无花费") + grid(y + 31, 57) + rule(base, "tl-base") + lab(base - 20, "美元");
+  let right = L;
+  for (const h of hours) {
+    const v = t.spend_by_hour[h], x0 = x(h * 60), x1 = x(Math.min((h + 1) * 60, d.end));
+    const w = clamp((x1 - x0) * .76, 1, 46), cx = clamp((x0 + x1) / 2, L + w / 2, W - w / 2);
+    const height = Math.max(1, 38 * v / top), left = fx(cx - w / 2), id = `lane-cost-${h}`;
+    s += `<clipPath id="${id}"><rect x="${left}" y="${fx(base - height)}" width="${fx(w)}" height="${height + 5}" rx="${Math.min(4, height / 3, w / 3)}"/></clipPath><g clip-path="url(#${id})">`;
+    let offset = base;
+    for (const [key, cost] of hourlyCosts(t, h)) {
+      const part = height * cost / v;
+      offset -= part;
+      s += `<rect x="${left}" y="${offset}" width="${fx(w)}" height="${part}" class="tl-spend ${providerColor(key)}"/>`;
+    }
+    s += "</g>";
+    const label = billMoney(v), half = label.length * 3.8, center = clamp(cx, L + half, W - half);
+    if ((v === top || x1 - x0 >= half * 2 + 10) && center - half >= right) {
+      s += text(center, base - height - 5, label, "tl-note", "middle");
+      right = center + half + 6;
+    }
+  }
+  for (let m = Math.ceil(a / step) * step; m <= b; m += step)
+    s += text(x(m), base + 15, hm(m), "tl-tick", x(m) > W - 20 ? "end" : x(m) < L + 20 ? "start" : "middle");
+  s = `<svg class="tl" viewBox="0 0 ${fx(W)} ${base + 18}" role="img" aria-label="这一天的消息、体力、精力、故障与每小时花费">${s}</svg>`;
+  if (shown.get(lanes) !== s) { shown.set(lanes, s); lanes.innerHTML = `${s}<div class="tip" hidden></div>`; q(".xh").hidden = true; }
+}
+
+// 图例和日统计不随走势收起。
+function renderDetail() {
+  const d = dayData(viewing());
+  if (!d) return;
+  const t = d.t, c = t.counts || {}, n = k => c[k] || 0, g = k => (t.groups || []).reduce((a, x) => a + (x[k] || 0), 0);
+  const turns = Object.keys(t.triggers).every(k => k === "turn");
+  const led = [[turns ? "轮次" : "心跳", `<b>${t.ticks.length}</b>`],
+               (t.groups || []).length && ["群里", `<i>收</i><b>${g("in")}</b><i>说</i><b>${g("out")}</b>`, t.groups.map(x => `${x.name}：收 ${x.in || 0}，说 ${x.out || 0}`).join("；")],
+               ["画画", `<b>${n("draw")}</b>`], n("animate") && ["动图", `<b>${n("animate")}</b>`],
+               ["看图", `<b>${n("look") + n("group_look") + n("screen")}</b>`],
+               n("compose") && ["作曲", `<b>${n("compose")}</b>`], n("listen") && ["听", `<b>${n("listen")}</b>`],
+               ["强制休息", `<b>${n("forced:rest")}</b>`]].filter(Boolean);
+  const by = new Map();
+  for (const e of t.errors) { const k = `${e.where}|${e.fact}`; (by.get(k) || by.set(k, { ...e, at: [] }).get(k)).at.push(e.at); }
+  put(q(".lg"), GROUPS.filter(([k]) => d.mins[k] >= 0.5).map(([k, name]) => `<span><i class="bg-${k}"></i>${k === "none" ? "空闲" : SHORT[k] || name}<b>${dur(d.mins[k])}</b></span>`).join(""));
+  put($("dd"), `<div class="led">${led.map(([k, v, tip]) => `<div${tip ? ` title="${esc(tip)}"` : ""}><small>${k}</small>${v}</div>`).join("")}</div>`
+    + [...by.values()].map(f => `<div class="flt"><svg aria-hidden="true"><use href="#i-aid"/></svg><b>${esc(WHERE[f.where] || f.where || "别处")}</b>${esc(f.fact)}<span>${f.at.length > 1 ? `× ${f.at.length} · ${hm(f.at[0])}–${hm(f.at.at(-1))}` : hm(f.at[0])}</span></div>`).join(""));
+}
+
+// 只显示当前这一周的请求结果，快速翻页时早先的失败不盖掉新一周。
+let daysRequest = 0;
+async function need() {
+  const id = ++daysRequest, retry = $("days-retry");
+  retry.hidden = true;
+  renderBill();
+  const missing = stackDays().filter(iso => iso !== todayIso && !past.has(iso));
+  if (!missing.length) return;
+  let d;
+  try {
+    const r = await fetch(`/api/days?to=${missing[0]}&n=${last.strip_days}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+  } catch (e) {
+    if (id === daysRequest) {
+      retry.title = e.message;
+      retry.hidden = false;
+      renderBill();
+    }
+    return;
+  }
+  if (id !== daysRequest) return;
+  firstDay = d.first;
+  for (const x of d.days) if (x.date !== todayIso) past.set(x.date, x);
+  // 首次读档前时间轴先画满一周，用户可能已经点到了建档之前的日期。
+  if (selected && selected < firstDay) selected = firstDay;
+  renderDay();
+}
+function select(iso) {
+  if (!iso || (firstDay && iso < firstDay) || iso > todayIso) return;
+  const outside = !stackDays().includes(iso);
+  if (outside) {
+    // 从账单跳到别的一周时，按时间轴相同的七天一组来定位。
+    const offset = Math.floor((dayMs(todayIso) - dayMs(iso)) / DAY_MS / last.strip_days) * last.strip_days;
+    endIso = offset ? addDays(todayIso, -offset) : null;
+  }
+  selected = iso === todayIso ? null : iso;
+  q(".pop").hidden = true;
+  renderDay();
+  if (outside) need();
+}
+function shiftWeek(n) {
+  const days = last?.strip_days || 7;
+  let to = addDays(stackEnd(), n * days);
+  if (to >= todayIso) to = todayIso;
+  if (firstDay && to < firstDay) to = firstDay;
+  endIso = to === todayIso ? null : to;
+  selected = to === todayIso ? null : to;
+  renderDay();
+  need();
+}
+
+// ---- 缩放和挪动：色带和底下那几道上都认 ----
+const setWin = (a, span) => { span = clamp(span, MIN_SPAN, DAY); a = clamp(a, 0, DAY - span); win = [a, a + span]; q(".pop").hidden = true; q(".xh").hidden = true; paint(); };
+// 围着 at 这一分钟放大、缩小：at 在屏幕上的位置不动
+const zoomAt = (factor, at) => { const [a, b] = win, span = b - a, ns = clamp(span / factor, MIN_SPAN, DAY); setWin(at - (at - a) * ns / span, ns); };
+const minuteAt = x => { const r = bandOf(onRow()).getBoundingClientRect(); return win[0] + clamp((x - r.left) / r.width, 0, 1) * (win[1] - win[0]); };
+// 按钮：今天围着"现在"放大（最近这几个小时最想看），别的天围着正中间
+const anchor = () => { const now = dayData(viewing())?.t.now; return now != null && now >= win[0] && now <= win[1] ? now : (win[0] + win[1]) / 2; };
+
+function setDial(k) {
+  openDial = k;
+  putSky(last);
+  renderDrawers(last);
+  renderBill();
+}
+function showBill() {
+  setDial("energy");
+  $("energy-drawer").scrollIntoView({ block: "start" });
+  $("bill-date").focus({ preventScroll: true });
+}
+function wire() {
+  const zone = q(".tz"), stack = q(".stack"), lanes = q(".lanes"), xh = q(".xh"), detail = q(".detail"), more = q(".nb.more");
+  // 三页
+  const tabs = qa(".tn"), views = qa(".view");
+  tabs.forEach(t => t.addEventListener("click", () => { tabs.forEach(x => x.classList.toggle("on", x === t)); views.forEach(v => { v.hidden = v.dataset.view !== t.dataset.view; }); if (t.dataset.view === "her") paint(); }));
+  // 指针：点开，细的在窗子下面摊开；再点或按 Esc 收起。花费里点一家看用途和模型
+  $("sky").addEventListener("click", e => {
+    if (e.target.closest(".call-state")) return q('.tn[data-view="body"]').click();
+    const b = e.target.closest(".dl");
+    if (b) setDial(openDial === b.dataset.k ? null : b.dataset.k);
+  });
+  $("stamps").addEventListener("click", e => {
+    if (e.target.closest(".day-bill")) showBill();
+  });
+  $("bill-date").addEventListener("change", e => {
+    const date = e.target;
+    if (date.value && date.validity.valid) select(date.value);
+    else date.value = viewing();
+  });
+  $("energy-drawer").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const k = b.dataset.fam;
+    if (k) {
+      opened.has(k) ? opened.delete(k) : opened.add(k);
+      renderBill();
+      q(`[data-fam="${CSS.escape(k)}"]`).focus({ preventScroll: true });
+      return;
+    }
+    switch (b.dataset.bill) {
+      case "prev": select(addDays(viewing(), -1)); break;
+      case "next": select(addDays(viewing(), 1)); break;
+      case "today": select(todayIso); break;
+      case "retry": need(); break;
+      case "balance": q('.tn[data-view="body"]').click(); q(".balances").scrollIntoView({ block: "nearest" }); break;
+    }
+  });
+  addEventListener("keydown", e => { if (e.key === "Escape" && openDial) setDial(null); });
+  // 一摞日子
+  $("rows").addEventListener("click", e => { const r = e.target.closest(".drow"); if (r && !r.classList.contains("on")) select(r.dataset.day); });
+  $("rows").addEventListener("keydown", e => { const r = e.target.closest?.(".drow"); if (r && e.target === r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(r.dataset.day); } });
+  $("back").addEventListener("click", () => { endIso = null; selected = null; renderDay(); need(); });
+  $("days-retry").addEventListener("click", need);
+  $("wprev").addEventListener("click", () => shiftWeek(-1));
+  $("wnext").addEventListener("click", () => shiftWeek(1));
+  more.addEventListener("click", () => {
+    detail.hidden = !detail.hidden;
+    more.setAttribute("aria-expanded", !detail.hidden);
+    more.textContent = detail.hidden ? "展开走势" : "收起走势";
+    xh.hidden = true;
+    paintLanes();
+  });
+  $("zin").addEventListener("click", () => zoomAt(2, anchor()));
+  $("zout").addEventListener("click", () => zoomAt(.5, anchor()));
+  // 按住 Ctrl 滚轮（触控板上是双指捏合）缩放；放大以后左右滚是挪动
+  const onPlot = e => e.target.closest?.(".band, .lanes");
+  zone.addEventListener("wheel", e => {
+    if (!onPlot(e) || !onRow()) return;
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomAt(clamp(Math.exp(-e.deltaY * .01), .67, 1.5), minuteAt(e.clientX)); }
+    else if (win[1] - win[0] < DAY && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); setWin(win[0] + e.deltaX * (win[1] - win[0]) / bandOf(onRow()).clientWidth, win[1] - win[0]); }
+  }, { passive: false });
+  zone.addEventListener("dblclick", e => { if (e.target.closest(".drow.on .band, .lanes")) zoomAt(2, minuteAt(e.clientX)); });
+  // 拖：放大以后按住左右拖是挪动；两根手指捏是缩放
+  const pts = new Map();
+  let grip = null, moved = false;
+  zone.addEventListener("pointerdown", e => {
+    if (!onPlot(e) || !onRow()) return;
+    pts.set(e.pointerId, e.clientX);
+    const xs = [...pts.values()];
+    moved = false;
+    grip = pts.size === 2 ? { dist: Math.max(Math.abs(xs[0] - xs[1]), 10), at: minuteAt((xs[0] + xs[1]) / 2), span: win[1] - win[0] } : { x: e.clientX, a: win[0] };
+  });
+  zone.addEventListener("pointermove", e => {
+    if (!grip || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, e.clientX);
+    const r = bandOf(onRow()).getBoundingClientRect(), span = win[1] - win[0], xs = [...pts.values()];
+    if (pts.size === 2 && grip.dist) {
+      const ns = clamp(grip.span * grip.dist / Math.max(Math.abs(xs[0] - xs[1]), 10), MIN_SPAN, DAY);
+      moved = true;
+      setWin(grip.at - ((xs[0] + xs[1]) / 2 - r.left) / r.width * ns, ns);
+    } else if (pts.size === 1 && grip.x !== undefined && span < DAY) {
+      const dx = e.clientX - grip.x;
+      if (!moved && Math.abs(dx) > 4) { moved = true; zone.setPointerCapture(e.pointerId); zone.classList.add("drag"); }
+      if (moved) setWin(grip.a - dx * span / r.width, span);
+    }
+  });
+  // 松手：拖过、捏过的话，紧跟着的那一下点击不算（在下面拦掉），随后把记号清掉，免得吃掉下一次真的点击
+  const drop = e => { pts.delete(e.pointerId); if (!pts.size) { grip = null; zone.classList.remove("drag"); setTimeout(() => { moved = false; }, 0); } };
+  zone.addEventListener("pointerup", drop);
+  zone.addEventListener("pointercancel", drop);
+  zone.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  // 色块：指上去（或点一下）说它是什么、几点到几点、聊了几条、体力怎么走的
+  const tell = b => {
+    const d = dayData(b.closest(".drow").dataset.day), [from, to, g, bin] = b.dataset.b.split("|").map((v, i) => i === 2 ? v : +v);
+    const within = d.segs.filter(s => s.g === g && s.to > from && s.from < to);
+    const t0 = within.length ? Math.max(within[0].from, from - bin) : from, t1 = within.length ? Math.min(within.at(-1).to, to + bin, d.end) : to;
+    const took = {};
+    for (const s of within) took[s.label] = (took[s.label] || 0) + Math.min(s.to, t1) - Math.max(s.from, t0);
+    const label = Object.entries(took).sort((p, r) => r[1] - p[1]).slice(0, 2).map(p => p[0]).join("、") || (g === "down" ? "没在跑" : SHORT[g] || "没在干什么");
+    bandInfo(d, t0, t1, label);
+  };
+  const block = e => e.target.closest?.(".drow.on .blk");
+  stack.addEventListener("mouseover", e => { const b = block(e); if (b && !moved) tell(b); });
+  stack.addEventListener("focusin", e => { const b = block(e); if (b) tell(b); });
+  stack.addEventListener("click", e => { const b = block(e); if (b) tell(b); });
+  // 指在底下那几道上：一条竖线从色带一直拉到底，旁边说这一刻的事
+  const lanesOff = () => { const tip = lanes.querySelector(".tip"); if (tip) tip.hidden = true; xh.hidden = true; };
+  lanes.addEventListener("mouseleave", lanesOff);
+  const showLane = e => {
+    const row = onRow(), d = row && dayData(row.dataset.day), tip = lanes.querySelector(".tip");
+    if (!d || !tip) return;
+    const r = bandOf(row).getBoundingClientRect(), zr = zone.getBoundingClientRect();
+    if (grip || e.clientX < r.left || e.clientX > r.right) return lanesOff();
+    const t = d.t, span = win[1] - win[0], k = span / r.width, raw = win[0] + (e.clientX - r.left) * k;
+    if (raw > d.end + 3 * k || d.end < win[0]) return lanesOff();
+    const m = Math.min(raw, d.end), bin = msgStep(span, r.width), start = Math.floor(Math.min(m, DAY - .001) / bin) * bin;
+    const close = v => Math.abs(v - m) < Math.max(6 * k, .5);
+    const near = arr => arr.filter(v => v >= start && v < start + bin && v >= win[0] && v <= win[1]).length;
+    const h = Math.floor(start / 60), seg = d.segs.find(s => s.from <= m && (m < s.to || m === d.end && m === s.to));
+    const f = feelAt(d.feel, m), px = r.left - zr.left + (m - win[0]) / k;
+    tip.innerHTML = `<div class="tip-h"><b>${hm(m)}</b><i class="bg-${seg ? seg.g : "down"}"></i>${esc(seg ? seg.label : "没在跑")}${seg ? `<span>${hm(seg.from)}–${hm(seg.to)}</span>` : ""}</div>`
+      + (f ? `<div class="tip-r"><span>体力</span><b>${Math.round(f[0])}</b><span>精力</span><b>${Math.round(f[1])}</b></div>` : "")
+      + ((t.sick || []).some(([sa, sb]) => sa <= m && m < sb) ? '<div class="tip-r"><span>病着</span></div>' : "")
+      + d.ends.filter(v => close(v.at)).map(v => `<div class="tip-r bad"><span>${hm(v.at)} ${END[v.what] || esc(v.what)}</span></div>`).join("")
+      + `<div class="tip-r"><span>${hm(Math.max(win[0],start))}–${hm(Math.min(win[1],start + bin,d.end))}</span><b>他 ${near(t.in)} · 她 ${near(t.out)} 条</b></div>`
+      + t.errors.filter(v => close(v.at)).slice(0, 2).map(v => `<div class="tip-r bad"><span>${hm(v.at)} ${esc(v.fact)}</span></div>`).join("")
+      + `<div class="tip-r cost"><span>${hm(h*60)}–${hm(Math.min(d.end,(h+1)*60))} 花费</span><b>${billMoney(t.spend_by_hour[h] || 0)}</b></div>`
+      + hourlyCosts(t, h).map(([key, cost]) => `<div class="tip-r">${providerDot(key)}${esc(PROVIDERS[key] || key)}<b>${billMoney(cost)}</b></div>`).join("");
+    tip.hidden = false;
+    const w = tip.offsetWidth, startX = px + 10 + w <= zr.width ? px + 10 : px - w - 10;
+    tip.style.left = `${clamp(startX, 2, zr.width - w - 2)}px`;
+    tip.style.top = `${clamp(e.clientY - lanes.getBoundingClientRect().top - tip.offsetHeight/2, 0, Math.max(0, lanes.clientHeight - tip.offsetHeight))}px`;
+    xh.style.left = `${px}px`;
+    xh.hidden = false;
+  };
+  lanes.addEventListener("mousemove", showLane);
+  lanes.addEventListener("click", showLane);
+  document.addEventListener("pointerdown", e => { if (!lanes.contains(e.target)) lanesOff(); });
+  let resizing = null;  // 拖窗口时停下来再重画
+  addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(paint, 150); });
+}
+
+// ================= 身体和机器 =================
+function bodyPage(d) {
+  const m = d.machine, t = d.today || {}, c = t.counts || {}, n = k => c[k] || 0;
+  const tone = r => r >= .95 ? "bad" : r >= .8 ? "warn" : "";
+  // 按 /proc/loadavg 的顺序展示平均负载，逻辑核数只作颜色参照。
+  const loads = m.load && `<div class="loads"><strong>平均负载</strong>${m.load.map((value, i) =>
+    `<div><span>${[1, 5, 15][i]} 分钟</span><b class="${m.cpus ? tone(value / m.cpus) : ""}">${value.toFixed(2)}</b></div>`).join("")}</div>`;
+  const mt = (label, total, free) => {
+    const used = total - free, ratio = used / total, percent = (ratio * 100).toFixed(1);
+    const size = n => n > 0 && n < 1 ? `${Math.round(n * 1024)} MiB` : `${n.toFixed(1)} GiB`;
+    return `<div class="usage ${tone(ratio)}"><div class="level"><strong>${label}</strong><div class="track" aria-hidden="true"><i style="width:${percent}%"></i></div><b>${percent}%</b></div>`
+      + `<div class="capacity"><span>已用 <b>${size(used)}</b> / ${size(total)}</span><span>可用 <b>${size(free)}</b></span></div></div>`;
+  };
+  const bars = [loads, m.mem_total_mb && m.mem_available_mb != null && mt("内存", m.mem_total_mb / 1024, m.mem_available_mb / 1024),
+                m.disk_total_gb && mt("数据盘", m.disk_total_gb, m.disk_free_gb)].filter(Boolean).join("");
+  const balance = balancePanel(d.balance);
+  const machine = `<section class="pn pc resources"><h3>${ic("chip")}服务器资源${m.cpus ? `<span>${m.cpus} 个逻辑核</span>` : ""}</h3>${bars || '<div class="kv-sub">暂时读不到资源数据</div>'}</section>`;
+  if (!d.archive) return `${balance}<div class="diag one">${machine}</div>`;
+  const kv = (label, value, tip = "") => `<div class="kv"${tip ? ` title="${esc(tip)}"` : ""}><span>${label}</span><span>${value}</span></div>`;
+  const b = d.boot, used = t.plugins || {}, ss = d.session;
+  const plug = Object.entries(d.computer.plugins).map(([k, ok]) => {
+    const u = used[k];
+    return kv(`<u class="${ok ? "" : "bad"}"></u>${esc(k)}`, `${ok ? "已连通" : '<i class="bad">连不上</i>'} <i>· 今天 ${u?.calls || 0} 次</i>`
+      + (u?.failed ? ` <i class="bad">失败 ${u.failed} 次</i>` : ""));
+  }).join("");
+  const sblocks = (d.computer.blocks || []).length
+    ? `<div class="kv-sub">各组工具数</div><div class="blk-tags">${d.computer.blocks.map(x => `<span class="tag">${esc(x.name)} <b>${x.count}</b></span>`).join("")}</div>` : "";
+  const judged = Object.keys(JUDGE).filter(k => n(`judge:${k}`)).map(k => `${JUDGE[k]} ${n(`judge:${k}`)}${n(`judge_failed:${k}`) ? `（没判成 ${n(`judge_failed:${k}`)}）` : ""}`).join("；");
+  const guard = n("leak") + n("veiled") + n("warned");
+  const IMG_KIND = { screen: "屏幕", camera: "镜头" };
+  let pet = "";
+  if (d.pet) {
+    const p = d.pet;
+    const channels = x => x.see ? (x.hear ? "画面和声音" : "仅画面") : (x.hear ? "仅声音" : "都不开");
+    const faceBits = [p.focus && esc(p.focus), p.speak_mode && esc(p.speak_mode), channels(p)].filter(Boolean).join(" · ");
+    const call = p.call ? `${esc(p.call.device)} · ${channels(p.call)}${p.call.pace ? ` <i>· ${p.call.pace[0]}–${p.call.pace[1]} 秒</i>` : ""}` : "未接通";
+    const giveBits = (p.gives || []).map(g => {
+      const ch = [IMG_KIND[g.image] || g.image, g.mic && "麦克风", g.computer && "电脑声", g.muted && "静音"].filter(Boolean).join("、");
+      return `${esc(g.device)} · ${esc(ch || "无")}`;
+    }).join("<br>");
+    const others = p.present.filter(device => !p.facing || device !== p.at);
+    pet = kv(p.facing ? "面对面" : "她的位置", p.at ? esc(p.at) : "自己这边")
+      + (p.facing && !others.length ? "" : kv(p.facing ? "他也在" : "他的位置", others.length ? others.map(esc).join("、") : "不在设备前"))
+      + kv("当前通话", call) + (giveBits ? kv("设备共享", giveBits) : "") + kv("她的设置", faceBits);
+  }
+  const qqState = d.qq?.ok ? (d.qq.online === true ? "<b>在线</b>" : "<i>登录状态未知</i>")
+    : !d.qq?.connected ? '<i class="bad">断线</i>' : d.qq.online === false ? '<i class="bad">不在线</i>'
+    : d.qq.stale ? '<i class="bad">超时未刷新</i>' : '<i class="bad">登录状态未确认</i>';
+  const qq = d.qq ? kv(`<u class="${d.qq.ok ? "" : "bad"}"></u>QQ`, `${qqState}${d.qq.backend ? ` <i>· ${esc(d.qq.backend)}</i>` : ""}${d.qq.updated ? ` <i>· ${esc(d.qq.updated)}</i>` : ""}`) : "";
+  // 故障：按天分组，同一天里一样的合成一行
+  const by = new Map();
+  for (const e of d.faults.errors) {
+    const [date, time] = e.at.includes(" ") ? e.at.split(" ") : ["今天", e.at], k = `${date}|${e.where}|${e.fact}`;
+    (by.get(k) || by.set(k, { date, where: e.where, fact: e.fact, at: [] }).get(k)).at.push(time);
+  }
+  const faults = [...by.values()].map(f => `<div class="fr"><span>${esc(f.date)}</span><b>${esc(WHERE[f.where] || f.where || "别处")}</b><span>${esc(f.fact)}</span><span>${f.at.length > 1 ? `× ${f.at.length} · ${esc(f.at.at(-1))}–${esc(f.at[0])}` : esc(f.at[0])}</span></div>`).join("");
+  return `${balance}<div class="diag">
+    <section class="pn pc"><h3>${ic("paw")}她的状态</h3>
+      ${ss ? kv("上一轮", `${esc(ss.last_turn || "—")} <i>· 今天 ${(t.ticks || []).length} 轮</i>`) : d.tick ? kv("上次心跳", esc(d.tick.at || "—")) : ""}
+      ${kv("今日判断", `${n("judge")} 次${n("judge_failed") ? ` <i class="bad">失败 ${n("judge_failed")} 次</i>` : ""} <i>· 拦下 ${guard} 次</i>`, judged)}
+      ${b ? kv("本次启动", `${esc(b.at)} <i>· 距今 ${esc(b.up)}</i>`)
+        + kv("上次停机", (b.clean === null ? "—" : b.clean ? "正常关闭" : '<i class="bad">意外中断</i>') + (b.downtime ? ` <i>· ${esc(b.downtime)}</i>` : ""))
+        + kv("内核版本", `${{ core: "新内核", awake: "旧内核" }[b.kernel] || "旧身体（心跳）"} <i>· ${esc(b.version || "—")}</i>`) : '<div class="kv-sub">没有启动记录</div>'}
+    </section>
+    <section class="pn pc"><h3>${ic("power")}设备与连接</h3>${pet || '<div class="kv-sub">暂无设备连接</div>'}${qq}</section>
+    <section class="pn pc"><h3>${ic("plug")}工作室${d.computer.checked ? `<span>上次检查 ${esc(d.computer.checked)}</span>` : ""}</h3>
+      ${plug || '<div class="kv-sub">还没问过工作室</div>'}${sblocks}</section>
+    ${machine}</div>
+    <section class="pn flts"><h3>${ic("aid")}故障</h3>${faults || '<div class="muted">最近没有</div>'}</section>`;
+}
+
+// 直达链接等到首帧有数据再打开，定时刷新不改变正在看的日期和页面。
+function openTarget() {
+  if (!last) return;
+  if (location.hash === "#balances") {
+    q('.tn[data-view="body"]').click();
+    q(".balances").scrollIntoView({ block: "nearest" });
+  }
+  if (location.hash === "#bill" && last.archive) {
+    q('.tn[data-view="her"]').click();
+    showBill();
+  }
+}
+addEventListener("hashchange", openTarget);
+
+// ================= 刷新 =================
+function render(d) {
+  const first = !last;
+  last = d;
+  const site = $("site-link");  // 作品展示页的入口：部署时给了地址才有
+  site.hidden = !d.studio_site;
+  if (d.studio_site && site.getAttribute("href") !== d.studio_site) site.href = d.studio_site;
+  const al = alerts(d);
+  put($("alerts"), al);
+  $("alerts").hidden = !al;
+  q('.tn[data-view="body"] u').hidden = !(al || (d.archive && d.today.errors.length));
+  putSky(d);
+  renderDrawers(d);
+  put($("body"), bodyPage(d));
+  $("day").hidden = !d.archive;
+  if (d.archive) {
+    if (d.today.date !== todayIso) {
+      // 第一次，或者过了零点：昨天成了过去的一天，从服务器取一次过去几天
+      if (selected && !endIso && selected <= addDays(d.today.date, -d.strip_days)) endIso = todayIso;
+      todayIso = d.today.date;
+      need();
+    }
+    renderDay();
+  }
+  $("stamp-t").textContent = d.now;
+  if (first) openTarget();
+  return d.refresh;
+}
+
+async function tick() {
+  let wait = 15;
+  try {
+    const r = await fetch("/api/vitals", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    wait = render(await r.json());
+    q(".stamp").classList.remove("bad");
+  } catch (e) {
+    $("stamp-t").textContent = `连不上监视器：${e.name === "TimeoutError" ? "等太久没回音" : e.message}`;
+    q(".stamp").classList.add("bad");
+  }
+  setTimeout(tick, wait * 1000);
+}
+wire();
+tick();
+</script>
+</body>
+</html>

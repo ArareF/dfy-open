@@ -1,0 +1,2 @@
+# 代码要在 Linux 服务器上跑，统一用 LF
+* text=auto eol=lf

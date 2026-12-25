@@ -1,0 +1,31 @@
+# 密钥与本地配置
+.env
+*.local.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+# 测试的临时目录（临时目录指到仓库里时 pytest 会在这儿建）
+pytest-of-*/
+.pytest_cache/
+.ruff_cache/
+/.pytest_tmp*/
+/.pytest_draw_*/
+/workdfy.pytest_tmp*/
+/.claude/imgtest/
+
+# 运行时数据（事件表、记忆、备份不进仓库）
+backups/
+data/
+*.db
+*.sqlite
+
+# 本机下的听写模型（镜像里构建时下，dfy/hear.py）
+models/
+
+# 桌宠客户端的导出和安装包（scripts/release_client.py），服务器上的发布目录
+/build/
+/client-releases/
+/client/release_version.txt

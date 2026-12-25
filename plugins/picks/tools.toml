@@ -1,0 +1,13 @@
+# 「看推荐」：翻各家首页最近记下的。记的那一头是定时任务「各家推荐」（python -m picks poll）。
+[[tool]]
+name = "picks_show"
+block = "逛"
+do = "看推荐"
+label = "逛"
+describe = "我能翻出每小时记下的各家最近标题，带作者和链接；B 站有关注的人新发的和首页推荐，油管有订阅的频道新发的和首页推荐，X 是首页。看中哪个，拿链接去「打开」。"
+command = "cd 工具 && PYTHONPATH=/opt/dfy:. /opt/venv/bin/python -P -m picks show"
+output = "json"
+[tool.params.where]
+type = "string"
+enum = ["B站", "油管", "X"]
+description = "只看哪一家，不填就都看"

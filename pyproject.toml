@@ -1,0 +1,64 @@
+[project]
+name = "dfy"
+version = "0.1.0"
+description = "一个自己活着的存在：编排核心"
+requires-python = ">=3.12"
+# 上限挡住大版本：一次普通的 git pull && up --build 不该因为上游发了新大版本就起不来。
+# 镜像按 uv.lock 导出的 deploy/requirements/*.txt 装（带哈希），改了这里要重新导出（见那几个文件开头）
+dependencies = [
+    "httpx>=0.27,<1",
+    "python-dotenv>=1.0,<2",
+    "tzdata",  # Windows 没有系统时区库
+    "mcp>=2.3,<3",  # 调它电脑里的能力插件；2.x 和 1.x 接口不兼容
+    "discord.py>=2.4,<3",  # 和他聊天的地方（官方 Bot）
+    "pillow>=10.1,<14",  # B 站、油管的进度预览从雪碧图里裁格子、拼成一张给它看（plugins/video.py）；分镜（dfy/glance.py）要 10.1 起的 load_default(size=)
+    "websockets>=13,<18",  # 桌宠通道（dfy/pet.py）；browser 插件驾驶 chromium 也用它
+    "faster-whisper>=1.2,<2",  # 听写他发的语音（dfy/hear.py）；模型在镜像构建时下好
+    "pillow-heif>=1,<2",  # 他发的 HEIC 照片转成看图模型收的格式（dfy/images.py 的 receive）
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+    "pytest-xdist>=3,<4",  # 测试分几路一起跑（-n 6）：全量一个一个跑要十几分钟
+    "feedparser>=6,<7",  # 测试里在进程内跑 feeds 插件
+    "segno>=1.6,<2",  # bili 插件扫码登录时在终端里画二维码
+    # youtube 插件（本机真机试跑时用）；油管常改，过一阵 uv lock --upgrade-package yt-dlp --upgrade-package deno。
+    # default 带上同版本的挑战脚本 yt-dlp-ejs（JS 运行时用本机装的 deno）
+    "yt-dlp[default]>=2026.10.26",
+]
+
+# 工作室不装 dfy，只装插件自己要的包（deploy/studio.Dockerfile）
+[dependency-groups]
+studio = [
+    "mcp>=2.3,<3",
+    "httpx>=0.27,<1",
+    "feedparser>=6,<7",
+    "websockets>=13,<18",
+    "segno>=1.6,<2",
+    "pillow>=10.1,<14",  # 进度预览拼图（plugins/video.py）要 10.1 起的 load_default(size=)
+    # 油管要先跑一段 JavaScript 才给视频地址：deno 跑它（装进 venv 的 bin，yt-dlp 先找那里），default 带同版本的挑战脚本 yt-dlp-ejs
+    "yt-dlp[default,deno]>=2026.10.26",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# dfy 没有 __init__.py（命名空间包），只写 packages = ["dfy"] 带不上 dfy.tools；按名字找
+[tool.setuptools.packages.find]
+include = ["dfy", "dfy.*"]
+
+[tool.setuptools.package-data]
+dfy = [
+    "prompts/*.md",
+    "monitor.html",
+    "monitor_pet/*.webp",
+    "monitor_pet/*.woff",
+    "assets/*.csv",
+    "assets/形象/*.webp",
+    "assets/表情包/*.png",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

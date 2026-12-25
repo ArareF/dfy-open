@@ -1,0 +1,15 @@
+[project]
+name = "dfy-ears"
+version = "0.3.0"
+description = "桌宠客户端的耳朵：录他电脑里放出来的声音和消过回声的麦克风，一小块一小块交给客户端（不在本机听写，见 client/docs/架构.md）"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "livekit",  # 只用它的 AudioProcessingModule（WebRTC 的回声消除）
+    "numpy",
+    "pyaudiowpatch",
+]
+
+[tool.uv]
+package = false
+# 只在他的 Windows 上跑：解析时只挑有 Windows 包的版本（pyaudiowpatch 只出 Windows 包）
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]

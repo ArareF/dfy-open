@@ -1,0 +1,27 @@
+.git
+.claude
+.env
+# 和 .gitignore 一样：密钥、本地配置、运行时数据库不进镜像（.dockerignore 不会自动往子目录里匹配）
+**/*.local.*
+**/*.db
+**/*.db-*
+**/*.sqlite
+.venv
+data
+backups
+种子
+**/__pycache__
+*.egg-info
+models
+build
+client-releases
+docs
+pytest-of-*
+**/.pytest_cache
+**/.ruff_cache
+.pytest_tmp*
+.pytest_draw_*
+workdfy.pytest_tmp*
+
+# 桌宠客户端（Godot 工程），只在你的电脑上跑，不进任何镜像
+client

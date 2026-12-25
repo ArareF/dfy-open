@@ -1,0 +1,34 @@
+# feeds 插件的订阅单（跑在它的电脑里）。2026-10-24 改成生活化的一版，在本机逐个试过能读。
+# 改了要重建工作室容器才生效：docker compose up -d --build studio
+# 键是订阅名，它读的时候就填这个；about 是给它看的一句说明，只出现在能力描述里。
+# 想读哪个由它自己挑。别的想看的它可以自己去逛网页。
+
+[rss]
+# 吃
+"dancyu" = { url = "https://dancyu.jp/rss.xml", about = "日本吃的杂志" }
+"オレンジページ" = { url = "https://www.orangepage.net/feed", about = "家常菜和日子" }
+# 书影音
+"豆瓣书评" = { url = "https://www.douban.com/feed/review/book" }
+"豆瓣影评" = { url = "https://www.douban.com/feed/review/movie" }
+"豆瓣乐评" = { url = "https://www.douban.com/feed/review/music" }
+# 漫画、动画、游戏
+"コミックナタリー" = { url = "https://natalie.mu/comic/feed/news", about = "漫画" }
+"アニメ！アニメ！" = { url = "https://animeanime.jp/rss/index.rdf" }
+"机核" = { url = "https://www.gcores.com/rss" }
+# 东京和日本的日常
+"Tokyo Cheapo" = { url = "https://tokyocheapo.com/feed/", about = "东京怎么玩" }
+"デイリーポータルZ" = { url = "https://dailyportalz.jp/feed/headline", about = "怪有意思的日常" }
+"ねとらぼ" = { url = "https://rss.itmedia.co.jp/rss/2.0/netlab.xml", about = "网上的热闹" }
+# 好看的、奇怪的
+"PetaPixel" = { url = "https://petapixel.com/feed/", about = "摄影" }
+"Colossal" = { url = "https://www.thisiscolossal.com/feed/", about = "艺术和手艺" }
+"Atlas Obscura" = { url = "https://www.atlasobscura.com/feeds/latest", about = "世界上奇怪的地方" }
+# 新闻
+"NHK 新闻" = { url = "https://www3.nhk.or.jp/rss/news/cat0.xml", about = "日语" }
+"BBC 中文" = { url = "https://feeds.bbci.co.uk/zhongwen/trad/rss.xml", about = "繁体" }  # 简体那个地址会跳到这里
+"纽约时报中文网" = { url = "https://cn.nytimes.com/rss/" }
+
+# 热榜。微博（403）、知乎（401，要登录）没有公开接口，先不接。
+[hotlist]
+"B站热门" = "bili"
+"Hacker News" = "hn"

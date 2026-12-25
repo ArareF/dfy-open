@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>工具和身体怎么说话</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --ink: #24211e;
+    --muted: #6b645c;
+    --rule: #d9d2c7;
+    --brain-fill: #ebe8f7;  --brain-line: #5b4bb0;  --brain-ink: #3c2f86;
+    --body-fill:  #e0f1ee;  --body-line:  #1f7f73;  --body-ink:  #145a51;
+    --tool-fill:  #f8ecd4;  --tool-line:  #a66a0c;  --tool-ink:  #744806;
+    --run-fill:   #e9e9ee;  --run-line:   #55596b;  --run-ink:   #383b48;
+    --him-fill:   #e3ecf7;  --him-line:   #3b6ea8;  --him-ink:   #24507f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif; line-height: 1.6;
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 24px 56px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  h1 { font-size: 22px; font-weight: 700; margin: 0; }
+  .round { font-size: 14px; color: var(--muted); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 14px; margin-bottom: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid; display: inline-block; }
+
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: inherit; }
+  .title { font-size: 22px; font-weight: 700; }
+  .chip { font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+  .sub { font-size: 12px; text-anchor: middle; dominant-baseline: central; }
+  .lane { font-size: 15px; font-weight: 700; fill: var(--muted); }
+  .edge { font-size: 14px; font-weight: 700; text-anchor: middle; fill: var(--muted); }
+  .foot { font-size: 13px; text-anchor: middle; }
+  .side { font-size: 15px; font-weight: 700; fill: var(--muted); }
+
+  .brain rect.box { fill: var(--brain-fill); stroke: var(--brain-line); }
+  .brain text { fill: var(--brain-ink); }
+  .body rect.box { fill: var(--body-fill); stroke: var(--body-line); }
+  .body text { fill: var(--body-ink); }
+  .body rect.c { fill: #fff; stroke: var(--body-line); }
+  .tool rect.box { fill: var(--tool-fill); stroke: var(--tool-line); }
+  .tool text { fill: var(--tool-ink); }
+  .tool rect.c { fill: #fff; stroke: var(--tool-line); }
+  .run rect.box { fill: var(--run-fill); stroke: var(--run-line); }
+  .run text { fill: var(--run-ink); }
+  .wire rect.box { fill: #fff; stroke: var(--rule); }
+  .wire rect.c { fill: var(--bg); stroke: var(--rule); }
+  .wire text { fill: var(--ink); }
+  .wire .sub { fill: var(--muted); }
+  .wire .ico { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .wire .ico-f { fill: var(--muted); }
+  .him circle { fill: var(--him-fill); stroke: var(--him-line); stroke-width: 1.5; }
+  .him text { fill: var(--him-ink); }
+  rect.box { stroke-width: 1.5; }
+  rect.c { stroke-width: 1; }
+  rect.open { stroke-dasharray: 4 4; }
+
+  h2 { font-size: 16px; font-weight: 700; margin: 36px 0 12px; }
+  .flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 10px 0; font-size: 15px; }
+  .flow b { font-weight: 400; padding: 4px 12px; border-radius: 8px; border: 1px solid; background: #fff; white-space: nowrap; }
+  .flow .k { width: 56px; font-size: 14px; color: var(--muted); font-weight: 700; }
+  .flow .ar { color: var(--muted); }
+  .flow .her  { border-color: var(--brain-line); color: var(--brain-ink); background: var(--brain-fill); }
+  .flow .bd   { border-color: var(--body-line);  color: var(--body-ink); }
+  .flow .tl   { border-color: var(--tool-line);  color: var(--tool-ink); }
+  .flow .rn   { border-color: var(--run-line);   color: var(--run-ink);  background: var(--run-fill); }
+  .flow .hm   { border-color: var(--him-line);   color: var(--him-ink);  background: var(--him-fill); }
+  .flow .wr   { border-color: var(--rule); background: var(--bg); }
+  .flow .ln   { border-color: #c2473a; background: #c2473a; color: #fff; }
+
+  .diff { display: grid; grid-template-columns: auto auto 1fr; gap: 10px 14px; align-items: center; font-size: 15px; }
+  .diff .was { color: var(--muted); text-decoration: line-through; text-decoration-color: #c2473a; }
+  .diff .ar { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>工具和身体怎么说话</h1>
+    <span class="round">草稿</span>
+  </header>
+
+  <div class="legend">
+    <span><i style="background:var(--brain-fill);border-color:var(--brain-line)"></i>小雨</span>
+    <span><i style="background:var(--body-fill);border-color:var(--body-line)"></i>身体 · 她改不了</span>
+    <span><i style="background:var(--tool-fill);border-color:var(--tool-line)"></i>她的工具 · 她能改</span>
+  </div>
+
+  <svg viewBox="0 0 1000 690" role="img" aria-label="里面是小雨和身体，外面是她的工具。她写的字过线时判一次，外面不再判。回来的只有五种：一页、一批条目、图和声音、做成没、他来的事。他从身体的门进来。">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#6b645c"/>
+      </marker>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#3b6ea8"/>
+      </marker>
+    </defs>
+
+    <!-- 里外的线 -->
+    <line x1="480" y1="14" x2="480" y2="612" stroke="#c2473a" stroke-width="2" stroke-dasharray="7 6"/>
+    <text class="side" x="466" y="24" text-anchor="end">里面</text>
+    <text class="side" x="494" y="24">外面</text>
+
+    <!-- 大脑 -->
+    <g class="brain">
+      <rect class="box" x="20" y="44" width="150" height="556" rx="16"/>
+      <text class="title" x="95" y="86" text-anchor="middle">大脑</text>
+    </g>
+
+    <!-- 身体 -->
+    <g class="body">
+      <rect class="box" x="240" y="44" width="220" height="556" rx="16"/>
+      <text class="title" x="350" y="86" text-anchor="middle">身体</text>
+      <rect x="275" y="117" width="150" height="34" rx="8" fill="#c2473a"/>
+      <text class="chip" x="350" y="134" style="fill:#fff;font-weight:700">过线 · 判一次</text>
+      <rect class="c" x="275" y="238" width="150" height="34" rx="8"/>
+      <text class="chip" x="350" y="255">遮挡</text>
+      <rect class="c" x="275" y="280" width="150" height="34" rx="8"/>
+      <text class="chip" x="350" y="297">记见闻</text>
+      <rect class="c" x="275" y="322" width="150" height="34" rx="8"/>
+      <text class="chip" x="350" y="339">算进精力</text>
+      <rect class="c" x="275" y="462" width="150" height="112" rx="8" style="stroke:#3b6ea8"/>
+      <text class="chip" x="350" y="518" style="fill:#24507f;font-weight:700">他的门</text>
+    </g>
+
+    <!-- 中间：去 -->
+    <g class="wire">
+      <text class="lane" x="500" y="108">去</text>
+      <rect class="c" x="530" y="117" width="150" height="34" rx="8"/>
+      <text class="chip" x="605" y="134">做什么 + 参数</text>
+    </g>
+
+    <!-- 中间：回 -->
+    <g class="wire">
+      <rect class="box" x="500" y="186" width="210" height="244" rx="12"/>
+      <text class="lane" x="518" y="212">回</text>
+
+      <rect class="c" x="520" y="224" width="170" height="34" rx="8"/>
+      <g transform="translate(536 231)"><rect class="ico" x="0" y="0" width="15" height="20" rx="2"/><path class="ico" d="M4 6h7M4 10h7M4 14h5"/></g>
+      <text class="chip" x="620" y="241">一页</text>
+
+      <rect class="c" x="520" y="266" width="170" height="34" rx="8"/>
+      <g transform="translate(534 274)"><circle class="ico-f" cx="2" cy="3" r="1.8"/><circle class="ico-f" cx="2" cy="9" r="1.8"/><circle class="ico-f" cx="2" cy="15" r="1.8"/><path class="ico" d="M7 3h11M7 9h11M7 15h11"/></g>
+      <text class="chip" x="620" y="283">一批条目</text>
+
+      <rect class="c" x="520" y="308" width="170" height="34" rx="8"/>
+      <g transform="translate(534 316)"><rect class="ico" x="0" y="0" width="19" height="17" rx="2"/><path class="ico" d="M2 15l5-6 4 4 3-3 4 5"/><circle class="ico-f" cx="14" cy="5" r="1.8"/></g>
+      <text class="chip" x="620" y="325">图 · 声音</text>
+
+      <rect class="c" x="520" y="350" width="170" height="34" rx="8"/>
+      <g transform="translate(534 358)"><circle class="ico" cx="9" cy="9" r="8.5"/><path class="ico" d="M5 9.5l3 3 5-6"/></g>
+      <text class="chip" x="620" y="367">做成没</text>
+
+      <text class="foot" x="605" y="412" style="fill:#6b645c">每样都带：花了多少钱</text>
+
+      <rect class="c" x="530" y="470" width="150" height="34" rx="8"/>
+      <g transform="translate(545 477)"><circle class="ico" cx="9" cy="5" r="4.5"/><path class="ico" d="M1 20c0-5 3.5-8 8-8s8 3 8 8"/></g>
+      <text class="chip" x="618" y="487">他来的事</text>
+      <rect class="c" x="530" y="532" width="150" height="34" rx="8" style="stroke:#3b6ea8"/>
+      <text class="chip" x="605" y="549" style="fill:#24507f">他的操作</text>
+    </g>
+
+    <!-- 她的工具 -->
+    <g class="tool">
+      <rect class="box" x="740" y="44" width="240" height="556" rx="16"/>
+      <text class="title" x="860" y="86" text-anchor="middle">她的工具</text>
+      <rect class="c" x="770" y="108" width="180" height="56" rx="8"/>
+      <text class="chip" x="860" y="126">逛</text>
+      <text class="sub" x="860" y="149">网页 · 油管 · B 站</text>
+      <rect class="c" x="770" y="176" width="180" height="40" rx="8"/>
+      <text class="chip" x="860" y="196">新闻</text>
+      <rect class="c open" x="770" y="228" width="180" height="40" rx="8"/>
+      <text class="chip" x="860" y="248">她自己做的</text>
+      <rect class="c" x="770" y="300" width="180" height="40" rx="8" style="fill:#fbf3e2"/>
+      <text class="chip" x="860" y="320">她的账号</text>
+      <text class="foot" x="860" y="388">都在工作室里</text>
+      <text class="foot" x="860" y="412" style="font-weight:700">这一边不再判</text>
+      <rect class="c" x="770" y="462" width="180" height="112" rx="8"/>
+      <text class="chip" x="860" y="506">牌桌</text>
+      <text class="sub" x="860" y="530">规则 · 他看的页面</text>
+    </g>
+
+    <!-- 他 -->
+    <g class="him">
+      <circle cx="350" cy="654" r="26"/>
+      <text class="chip" x="350" y="654" style="font-weight:700">他</text>
+    </g>
+    <line x1="350" y1="626" x2="350" y2="580" stroke="#3b6ea8" stroke-width="2" marker-end="url(#ah)"/>
+
+    <!-- 去 -->
+    <line x1="170" y1="134" x2="236" y2="134" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <text class="edge" x="205" y="122">用工具</text>
+    <line x1="425" y1="134" x2="526" y2="134" stroke="#6b645c" stroke-width="2"/>
+    <line x1="680" y1="134" x2="736" y2="134" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+
+    <!-- 回：结果 -->
+    <line x1="740" y1="297" x2="714" y2="297" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="500" y1="297" x2="464" y2="297" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="240" y1="297" x2="174" y2="297" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <text class="edge" x="205" y="285">结果</text>
+
+    <!-- 他来的事 -->
+    <line x1="770" y1="487" x2="684" y2="487" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="530" y1="487" x2="429" y2="487" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="240" y1="487" x2="174" y2="487" stroke="#6b645c" stroke-width="2" marker-end="url(#a)"/>
+    <text class="edge" x="205" y="475">刺激</text>
+
+    <!-- 他的操作 -->
+    <line x1="425" y1="549" x2="526" y2="549" stroke="#3b6ea8" stroke-width="2"/>
+    <line x1="680" y1="549" x2="766" y2="549" stroke="#3b6ea8" stroke-width="2" marker-end="url(#ah)"/>
+  </svg>
+
+  <h2>走一遍</h2>
+  <div class="flow">
+    <span class="k">读</span>
+    <b class="her">逛 · 打开 · 网址</b><span class="ar">→</span>
+    <b class="ln">过线</b><span class="ar">→</span>
+    <b class="tl">逛</b><span class="ar">→</span>
+    <b class="wr">一页</b><span class="ar">→</span>
+    <b class="bd">遮挡 · 记见闻</b><span class="ar">→</span>
+    <b class="her">小雨看到</b>
+  </div>
+  <div class="flow">
+    <span class="k">发</span>
+    <b class="her">逛 · 评论 · "……"</b><span class="ar">→</span>
+    <b class="ln">过线</b><span class="ar">→</span>
+    <b class="tl">逛：用她的账号发</b><span class="ar">→</span>
+    <b class="wr">做成没</b><span class="ar">→</span>
+    <b class="her">小雨看到</b>
+  </div>
+  <div class="flow">
+    <span class="k">改工具</span>
+    <b class="her">托帮手："新闻老重复"</b><span class="ar">→</span>
+    <b class="ln">过线</b><span class="ar">→</span>
+    <b class="wr">帮手写计划书</b><span class="ar">→</span>
+    <b class="her">她照着改代码</b><span class="ar">→</span>
+    <b class="ln">过线</b><span class="ar">→</span>
+    <b class="tl">新闻</b>
+  </div>
+  <div class="flow">
+    <span class="k">他给的</span>
+    <b class="her">把他的语音放进工作室 + 理由</b><span class="ar">→</span>
+    <b class="ln">过线</b><span class="ar">→</span>
+    <b class="tl">工作室</b>
+  </div>
+  <div class="flow">
+    <span class="k">下棋</span>
+    <b class="hm">他落子</b><span class="ar">→</span>
+    <b class="hm" style="background:#fff">他的门</b><span class="ar">→</span>
+    <b class="tl">牌桌</b><span class="ar">→</span>
+    <b class="wr">他来的事</b><span class="ar">→</span>
+    <b class="her">小雨被叫到</b>
+  </div>
+  <div class="flow">
+    <span class="k"></span>
+    <b class="her">下棋 · 下 · H8</b><span class="ar">→</span>
+    <b class="ln">过线</b><span class="ar">→</span>
+    <b class="tl">牌桌</b><span class="ar">→</span>
+    <b class="wr">做成没</b><span class="ar">→</span>
+    <b class="her">小雨看到</b>
+  </div>
+
+  <h2>变了的</h2>
+  <div class="diff">
+    <span class="was">逛、新闻、牌桌归身体</span><span class="ar">→</span><span>归她，她能改</span>
+    <span class="was">身体认每一家怎么做</span><span class="ar">→</span><span>身体只认回来的五种</span>
+    <span class="was">往外发的每一步都判</span><span class="ar">→</span><span>过线时判一次，外面不再判</span>
+    <span class="was">帮手替她动手</span><span class="ar">→</span><span>帮手写计划书，她自己做</span>
+    <span class="was">电脑、工作室两个地方</span><span class="ar">→</span><span>只有工作室，账号也在</span>
+  </div>
+</main>
+</body>
+</html>

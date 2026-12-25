@@ -1,0 +1,13 @@
+# 安装为服务器仓库的 compose.override.yaml。三条路径分别开关。
+services:
+  body:
+    environment:
+      DFY_CODEX_HELPER: "1"
+      DFY_CODEX_SOUND: "1"
+      DFY_CODEX_IMAGE: "1"
+    volumes:
+      - codex_ipc:/codex:ro
+volumes:
+  codex_ipc:
+    external: true
+    name: dfy_codex_ipc

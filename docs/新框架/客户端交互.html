@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户端交互</title>
+<style>
+  body { margin: 0; background: #f6f3ee; color: #24211e; font-family: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif; line-height: 1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 24px 56px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 500; margin: 32px 0 8px; }
+  p { font-size: 14px; color: #6b645c; margin: 6px 0; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { font-family: inherit; }
+  .th { font-size: 14px; font-weight: 500; }
+  .ts { font-size: 12px; }
+  .free { fill: #6b645c; }
+  .free.th { fill: #24211e; }
+  .frame { fill: none; stroke: #b9b0a3; stroke-width: 1; stroke-dasharray: 4 4; }
+  .arr { stroke: #6b645c; stroke-width: 1.2; fill: none; }
+  .he rect { fill: #ebe6de; stroke: #8a8178; } .he text { fill: #24211e; }
+  .client rect { fill: #e3ecf7; stroke: #3b6ea8; } .client text { fill: #24507f; }
+  .body rect { fill: #e0f1ee; stroke: #1f7f73; } .body text { fill: #145a51; }
+  .brain rect { fill: #ebe8f7; stroke: #5b4bb0; } .brain text { fill: #3c2f86; }
+  .tool rect { fill: #f8ecd4; stroke: #a66a0c; } .tool text { fill: #744806; }
+</style>
+</head>
+<body>
+<main>
+<h1>客户端交互</h1>
+<p>面对面时客户端和身体怎么配合。</p>
+
+<h2>总图</h2>
+<svg viewBox="0 0 680 600" role="img" aria-label="他、客户端、身体、她四层：右边一路往下是进来的，左边一路往上是说出去的；聊天软件在最右边">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b645c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="he"><rect x="40" y="30" width="600" height="40" rx="8"/><text class="th" x="340" y="50" text-anchor="middle" dominant-baseline="central">他</text></g>
+<rect class="frame" x="40" y="100" width="480" height="190" rx="12"/>
+<text class="free th" x="60" y="120">客户端</text>
+<text class="free ts" x="112" y="120">桌面 · 手机</text>
+<g class="client"><rect x="60" y="140" width="200" height="40" rx="8"/><text class="th" x="160" y="160" text-anchor="middle" dominant-baseline="central">出声 · 显字 · 动作</text></g>
+<g class="client"><rect x="300" y="140" width="200" height="40" rx="8"/><text class="th" x="400" y="160" text-anchor="middle" dominant-baseline="central">画面 · 声音 · 打字</text></g>
+<g class="client"><rect x="300" y="200" width="200" height="56" rx="8"/><text class="th" x="400" y="219" text-anchor="middle" dominant-baseline="central">挑</text><text class="ts" x="400" y="239" text-anchor="middle" dominant-baseline="central">重要吗 · 对她说的吗</text></g>
+<rect class="frame" x="40" y="330" width="480" height="160" rx="12"/>
+<text class="free th" x="60" y="352">身体</text>
+<g class="body"><rect x="60" y="370" width="136" height="56" rx="8"/><text class="th" x="128" y="389" text-anchor="middle" dominant-baseline="central">放出去</text><text class="ts" x="128" y="409" text-anchor="middle" dominant-baseline="central">重答 · 先后 · 插话</text></g>
+<g class="body"><rect x="208" y="370" width="68" height="56" rx="8"/><text class="th" x="242" y="389" text-anchor="middle" dominant-baseline="central">念</text><text class="ts" x="242" y="409" text-anchor="middle" dominant-baseline="central">合成语音</text></g>
+<g class="body"><rect x="300" y="370" width="96" height="56" rx="8"/><text class="th" x="348" y="389" text-anchor="middle" dominant-baseline="central">判断 · 写字</text><text class="ts" x="348" y="409" text-anchor="middle" dominant-baseline="central">替客户端问</text></g>
+<g class="body"><rect x="408" y="370" width="96" height="56" rx="8"/><text class="th" x="456" y="389" text-anchor="middle" dominant-baseline="central">眼睛 · 耳朵</text><text class="ts" x="456" y="409" text-anchor="middle" dominant-baseline="central">排队</text></g>
+<g class="brain"><rect x="40" y="530" width="480" height="44" rx="8"/><text class="th" x="280" y="552" text-anchor="middle" dominant-baseline="central">她</text></g>
+<g class="tool"><rect x="540" y="100" width="100" height="474" rx="8"/><text class="th" x="590" y="124" text-anchor="middle" dominant-baseline="central">聊天软件</text><text class="ts" x="590" y="144" text-anchor="middle" dominant-baseline="central">社交工具</text><text class="ts" x="590" y="398" text-anchor="middle" dominant-baseline="central">私信</text><text class="ts" x="590" y="552" text-anchor="middle" dominant-baseline="central">聊天 · 说</text></g>
+<line x1="400" y1="72" x2="400" y2="138" class="arr" marker-end="url(#a1)"/>
+<line x1="400" y1="182" x2="400" y2="198" class="arr" marker-end="url(#a1)"/>
+<line x1="348" y1="258" x2="348" y2="368" class="arr" stroke-dasharray="4 3" marker-start="url(#a1)" marker-end="url(#a1)"/>
+<text class="free ts" x="340" y="312" text-anchor="end" dominant-baseline="central">问 · 答</text>
+<line x1="456" y1="258" x2="456" y2="368" class="arr" marker-end="url(#a1)"/>
+<text class="free ts" x="448" y="312" text-anchor="end" dominant-baseline="central">一份 · 他的话</text>
+<line x1="456" y1="428" x2="456" y2="528" class="arr" marker-end="url(#a1)"/>
+<line x1="128" y1="528" x2="128" y2="428" class="arr" marker-end="url(#a1)"/>
+<text class="free ts" x="136" y="510" dominant-baseline="central">说 · 做 · 面对面</text>
+<line x1="197" y1="398" x2="206" y2="398" class="arr" marker-end="url(#a1)"/>
+<line x1="242" y1="368" x2="242" y2="182" class="arr" marker-end="url(#a1)"/>
+<text class="free ts" x="234" y="312" text-anchor="end" dominant-baseline="central">语音 · 文字</text>
+<line x1="100" y1="182" x2="100" y2="368" class="arr" stroke-dasharray="4 3" marker-end="url(#a1)"/>
+<text class="free ts" x="92" y="312" text-anchor="end" dominant-baseline="central">说了</text>
+<line x1="160" y1="138" x2="160" y2="72" class="arr" marker-end="url(#a1)"/>
+<line x1="590" y1="72" x2="590" y2="98" class="arr" marker-start="url(#a1)" marker-end="url(#a1)"/>
+<line x1="522" y1="552" x2="538" y2="552" class="arr" marker-end="url(#a1)"/>
+<line x1="538" y1="398" x2="506" y2="398" class="arr" marker-end="url(#a1)"/>
+</svg>
+<p>没画的：客户端上线、下线，她在（做事、歇着）时当场告诉她。看、听不是一次一次要的：她在「面对面」里开着看或听、他那头也给着，就一直通着（三条线两头都开才通，见 <code>客户端状态.html</code>）；心跳时向那台要一份当下的，走同一条路进来。</p>
+
+<h2>客户端怎么挑</h2>
+<svg viewBox="0 0 680 420" role="img" aria-label="画面变化够大才问重要吗，是就送一份，否就写成字攒着跟下一份走；声音写成字后问对她说的吗，是就作为他的话送去；他打的字直接作为他的话送去">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#6b645c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="he"><rect x="40" y="40" width="130" height="56" rx="8"/><text class="th" x="105" y="59" text-anchor="middle" dominant-baseline="central">画面</text><text class="ts" x="105" y="79" text-anchor="middle" dominant-baseline="central">变化够大才问</text></g>
+<g class="body"><rect x="210" y="40" width="130" height="56" rx="8"/><text class="th" x="275" y="68" text-anchor="middle" dominant-baseline="central">重要吗</text></g>
+<g class="client"><rect x="380" y="40" width="120" height="56" rx="8"/><text class="th" x="440" y="59" text-anchor="middle" dominant-baseline="central">一份</text><text class="ts" x="440" y="79" text-anchor="middle" dominant-baseline="central">主图 + 拼成的小图</text></g>
+<g class="he"><rect x="210" y="140" width="130" height="56" rx="8"/><text class="th" x="275" y="159" text-anchor="middle" dominant-baseline="central">写成字 · 攒着</text><text class="ts" x="275" y="179" text-anchor="middle" dominant-baseline="central">那一路关了就丢</text></g>
+<g class="he"><rect x="40" y="240" width="130" height="56" rx="8"/><text class="th" x="105" y="259" text-anchor="middle" dominant-baseline="central">声音</text><text class="ts" x="105" y="279" text-anchor="middle" dominant-baseline="central">切段 · 写成字</text></g>
+<g class="body"><rect x="210" y="240" width="130" height="56" rx="8"/><text class="th" x="275" y="268" text-anchor="middle" dominant-baseline="central">对她说的吗</text></g>
+<g class="client"><rect x="380" y="240" width="120" height="56" rx="8"/><text class="th" x="440" y="259" text-anchor="middle" dominant-baseline="central">他的话</text><text class="ts" x="440" y="279" text-anchor="middle" dominant-baseline="central">带当下的画面</text></g>
+<g class="he"><rect x="40" y="340" width="130" height="44" rx="8"/><text class="th" x="105" y="362" text-anchor="middle" dominant-baseline="central">打字</text></g>
+<g class="body"><rect x="540" y="40" width="100" height="256" rx="8"/><text class="th" x="590" y="158" text-anchor="middle" dominant-baseline="central">身体</text><text class="ts" x="590" y="178" text-anchor="middle" dominant-baseline="central">眼睛 · 耳朵</text></g>
+<line x1="170" y1="68" x2="208" y2="68" class="arr" marker-end="url(#a2)"/>
+<line x1="340" y1="68" x2="378" y2="68" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="359" y="56" text-anchor="middle" dominant-baseline="central">是</text>
+<line x1="275" y1="96" x2="275" y2="138" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="285" y="117" dominant-baseline="central">否</text>
+<line x1="275" y1="240" x2="275" y2="198" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="285" y="219" dominant-baseline="central">否</text>
+<path d="M340 168 L440 168 L440 98" class="arr" stroke-dasharray="4 3" marker-end="url(#a2)"/>
+<text class="free ts" x="352" y="156" dominant-baseline="central">跟着下一份</text>
+<line x1="170" y1="268" x2="208" y2="268" class="arr" marker-end="url(#a2)"/>
+<line x1="340" y1="268" x2="378" y2="268" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="359" y="256" text-anchor="middle" dominant-baseline="central">是</text>
+<path d="M170 362 L440 362 L440 298" class="arr" marker-end="url(#a2)"/>
+<line x1="500" y1="68" x2="538" y2="68" class="arr" marker-end="url(#a2)"/>
+<line x1="500" y1="268" x2="538" y2="268" class="arr" marker-end="url(#a2)"/>
+<text class="free ts" x="40" y="408" dominant-baseline="central">重要吗、对她说的吗，还有写成字：客户端都是经身体去问的。电脑里放的声音只写成字，不问</text>
+</svg>
+</main>
+</body>
+</html>
