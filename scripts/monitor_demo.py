@@ -189,14 +189,26 @@ def shoot(data, clock, feed):
             feed.look = lambda scene=scene: current | {'scene': scene}
             feed.sample()
             page.evaluate('refresh()')
-            expected = scene if (ROOT / f'dfy/monitor/static/assets/{scene}.webp').exists() else 'idle'
+            asset = 'asleep_day' if scene == 'asleep' else scene
+            expected = asset if (ROOT / f'dfy/monitor/static/assets/{asset}.webp').exists() else 'idle'
             page.locator(f'#portrait[src$="/{expected}.webp"]').evaluate('img => img.decode()')
             assert page.locator('#portrait').get_attribute('src').endswith(f'/{expected}.webp')
-        feed.look = lambda: current | {'scene':'desk', 'doing':'在写东西'}
+            if scene == 'asleep':
+                for width in (1440, 390):
+                    capture('nap', width)
         clock.time = midnight(NOW) + 23 * 3600
+        for scene in ('idle', 'desk', 'phone', 'rest', 'asleep', 'draw', 'chess', 'studio', 'missing'):
+            feed.look = lambda scene=scene: current | {'scene': scene, 'doing': '睡着了' if scene == 'asleep' else '在写东西'}
+            feed.sample()
+            page.evaluate('refresh()')
+            assert page.locator('.hero.night').count() == 1
+            asset = 'asleep' if scene == 'asleep' else f'{scene}_night'
+            expected = asset if (ROOT / f'dfy/monitor/static/assets/{asset}.webp').exists() else 'idle_night'
+            page.locator(f'#portrait[src$="/{expected}.webp"]').evaluate('img => img.decode()')
+            assert page.locator('#portrait').get_attribute('src').endswith(f'/{expected}.webp')
+        feed.look = lambda: current | {'scene': 'desk', 'doing': '在写东西'}
         feed.sample()
         page.evaluate('refresh()')
-        assert page.locator('.hero.night').count() == 1
         for width in (1440,390):
             capture('night', width)
         clock.time += 600

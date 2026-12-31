@@ -3,6 +3,7 @@ const DAY = 86400;
 const mobile = matchMedia('(max-width:640px)');
 const jobNames = {queued:'排着',running:'在做',done:'做好了',failed:'没做好',uncertain:'待核对',question:'等她回答',cancelled:'已取消'};
 const modes = {'睡着了':'sleep','歇着':'rest','在聊天':'chat','在逛逛':'walk','在做东西':'make','没有记录':'missing'};
+const nightScenes = new Set(['idle','rest','phone','desk','studio','draw','chess']);
 var data, cursor = null;
 let selected = null, zone = 0, requestId = 0, timer;
 let plot = 'levels', group = 'days', offset = 0, span = DAY;
@@ -80,10 +81,12 @@ function showHero() {
   $('doing').textContent = stale ? '停住了' : state.doing;
   $('feeling').textContent = stale ? '没有新的记录' : state.feeling;
   const portrait = $('portrait'), scene = state.scene || 'idle';
-  const source = `/static/assets/${encodeURIComponent(scene)}.webp`;
+  const asset = scene === 'asleep' ? (night ? 'asleep' : 'asleep_day')
+    : night && nightScenes.has(scene) ? `${scene}_night` : scene;
+  const source = `/static/assets/${encodeURIComponent(asset)}.webp`;
   portrait.onerror = () => {
     portrait.onerror = null;
-    portrait.src = '/static/assets/idle.webp';
+    portrait.src = night ? '/static/assets/idle_night.webp' : '/static/assets/idle.webp';
   };
   if (portrait.getAttribute('src') !== source) portrait.src = source;
   portrait.alt = `dfy · ${$('doing').textContent}`;

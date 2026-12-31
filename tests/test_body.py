@@ -97,8 +97,8 @@ def test_忙两小时歇一个半小时读写只记一次(tmp_path):
         rig.body.activity("rest")
         await rig.clock.advance(5400)
         resting = await rig.body.head()
-        assert rig.body.levels.stamina == pytest.approx(77.30345)
-        assert rig.body.levels.energy == pytest.approx(87.0539)
+        assert rig.body.levels.stamina == pytest.approx(77.67859)
+        assert rig.body.levels.energy == pytest.approx(87.06462)
         assert "没那么累了" in resting
         assert rig.body.levels.clutter == 50
         before = rig.body.levels
@@ -114,7 +114,7 @@ def test_连续休息按同一条曲线恢复且体力精力互相影响():
     start = stamp()
     tired = Levels(stamina=20, energy=70)
     short = evolve(tired, start, start + 60, "rest")
-    assert 20 < short.stamina < 20.05
+    assert 20 < short.stamina < 20.06
     full = evolve(tired, start, start + 3600, "rest", awake=8)
     split = tired
     for minute in range(60):

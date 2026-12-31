@@ -39,7 +39,7 @@ data class PhoneActions(
             }
             Box(Modifier.weight(1f).widthIn(max = if (page == PhonePage.Home || page == PhonePage.Face) Paper.HomeWidth else Paper.PageWidth).fillMaxWidth()) {
                 when (page) {
-                    PhonePage.Home -> HomePage(ui, settings, actions.enter, actions.configure, actions.history, actions.entertainment, actions.works, actions.update)
+                    PhonePage.Home -> HomePage(ui, settings, actions.enter, actions.configure, actions.history, actions.entertainment, actions.works, actions.update, night)
                     PhonePage.Face -> FacePage(ui, settings.switches, draft, onDraft, actions.face, previewCollapsed, settings.powerSaving)
                     PhonePage.History -> HistoryPage(ui, actions.loadHistory)
                     PhonePage.Fun -> LinkPage(ui.her.funItems, actions.open)

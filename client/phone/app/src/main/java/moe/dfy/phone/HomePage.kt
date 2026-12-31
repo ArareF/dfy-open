@@ -25,7 +25,8 @@ import java.util.Locale
 
 @Composable fun HomePage(
     ui: PhoneUi, settings: Settings, enter: () -> Unit,
-    configure: () -> Unit, history: () -> Unit, entertainment: () -> Unit, works: () -> Unit, update: () -> Unit = {},
+    configure: () -> Unit, history: () -> Unit, entertainment: () -> Unit, works: () -> Unit,
+    update: () -> Unit = {}, night: Boolean = false,
 ) {
     val offline = !ui.connected || !ui.her.online
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -44,14 +45,14 @@ import java.util.Locale
                 IconButton(Glyph.Settings, if (ui.updateAvailable) "设置，有新版" else "设置", live = ui.updateAvailable, onClick = configure)
             }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(Paper.Gap), verticalAlignment = Alignment.CenterVertically) {
-                HomeScene(ui, offline, Modifier.weight(1f), Paper.SceneHeight)
+                HomeScene(ui, offline, night, Modifier.weight(1f), Paper.SceneHeight)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Paper.SmallGap)) {
                     Meters(ui.her, offline)
                     HomeAlerts(ui)
                     HomeEntry(settings, ui, enter, configure, history, entertainment, works)
                 }
             } else {
-                HomeScene(ui, offline, Modifier.fillMaxWidth(), sceneHeight)
+                HomeScene(ui, offline, night, Modifier.fillMaxWidth(), sceneHeight)
                 Meters(ui.her, offline)
                 HomeAlerts(ui)
                 HomeEntry(settings, ui, enter, configure, history, entertainment, works)
@@ -61,20 +62,20 @@ import java.util.Locale
     }
 }
 
-private fun sceneArt(scene: String): Int = when (scene) {
-    "asleep" -> R.drawable.home_asleep
-    "rest" -> R.drawable.home_rest
-    "phone" -> R.drawable.home_phone
-    "desk" -> R.drawable.home_desk
-    "studio" -> R.drawable.home_studio
-    "draw" -> R.drawable.home_draw
-    "chess" -> R.drawable.home_chess
-    else -> R.drawable.home_idle
+private fun sceneArt(scene: String, night: Boolean): Int = when (scene) {
+    "asleep" -> if (night) R.drawable.home_asleep else R.drawable.home_asleep_day
+    "rest" -> if (night) R.drawable.home_rest_night else R.drawable.home_rest
+    "phone" -> if (night) R.drawable.home_phone_night else R.drawable.home_phone
+    "desk" -> if (night) R.drawable.home_desk_night else R.drawable.home_desk
+    "studio" -> if (night) R.drawable.home_studio_night else R.drawable.home_studio
+    "draw" -> if (night) R.drawable.home_draw_night else R.drawable.home_draw
+    "chess" -> if (night) R.drawable.home_chess_night else R.drawable.home_chess
+    else -> if (night) R.drawable.home_idle_night else R.drawable.home_idle
 }
 
-@Composable private fun HomeScene(ui: PhoneUi, offline: Boolean, modifier: Modifier, height: androidx.compose.ui.unit.Dp) {
+@Composable private fun HomeScene(ui: PhoneUi, offline: Boolean, night: Boolean, modifier: Modifier, height: androidx.compose.ui.unit.Dp) {
     Column(modifier) {
-        Image(painterResource(sceneArt(ui.her.scene)), if (offline) "她的房间" else ui.her.doing,
+        Image(painterResource(sceneArt(ui.her.scene, night)), if (offline) "她的房间" else ui.her.doing,
             Modifier.fillMaxWidth().height(height), contentScale = ContentScale.Fit,
             colorFilter = if (offline) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null)
         Box(Modifier.fillMaxWidth().padding(horizontal = Paper.Gap)) {

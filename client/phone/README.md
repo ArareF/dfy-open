@@ -2,7 +2,7 @@
 
 `PhoneRoute.kt` 接页面与手机服务；`Screens.kt` 及各页只接数据、回调。颜色、字号、尺寸在 `Theme.kt`，图标、背景由 `Artwork.kt` 画。
 
-摘要按 `state.scene` 选图，白天夜里同一张；背景的天色按手机本地时间，18:00 到 06:00 是夜里。脑子刻度为 `100 - clutter`。公开版的图标、头像和屋里的图都是占位图，通知栏用 `paw.xml`。
+摘要按 `state.scene` 选图，白天夜里各一张；背景的天色按手机本地时间，18:00 到 06:00 是夜里。脑子刻度为 `100 - clutter`。公开版的图标、头像和屋里的图都是占位图，通知栏用 `paw.xml`。
 
 桌面图标照旧手机端的写法：`mipmap-mdpi` 到 `mipmap-xxxhdpi` 每一档都放齐 `icon`、`icon_background`、`icon_foreground`，由 `mipmap-anydpi-v26/icon.xml` 叠起来。有的手机桌面自己存了一份图标，装新版、重启、换入口名都不会重读；换了图标还显示旧的，先核对桌面上是不是旧图，别去改图。
 

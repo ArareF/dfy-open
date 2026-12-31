@@ -160,8 +160,18 @@ func _fit_image() -> void:
 	if picture.texture:
 		picture.custom_minimum_size.y = (c.glimpse_width if peek else c.room_picture) * picture.texture.get_height() / picture.texture.get_width()
 
+func _is_night() -> bool:
+	var hour: int = Time.get_datetime_dict_from_system().hour
+	return hour < 6 or hour >= 18
+
 func refresh(state: Dictionary) -> void:
-	var path := "res://assets/ui/house/room_%s.webp" % state.scene
+	var night := _is_night()
+	var asset: String = ("asleep" if night else "asleep_day") if state.scene == "asleep" else ("%s_night" % state.scene if night else state.scene)
+	var path := "res://assets/ui/house/room_%s.webp" % asset
+	if not ResourceLoader.exists(path):
+		path = "res://assets/ui/house/room_%s.webp" % state.scene
+	if not ResourceLoader.exists(path):
+		path = "res://assets/ui/house/room_%s.webp" % ("idle_night" if night else "idle")
 	if not ResourceLoader.exists(path):
 		path = "res://assets/ui/house/room_idle.webp"
 	if path != image_path:
