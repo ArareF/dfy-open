@@ -24,6 +24,10 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN playwright install --with-deps chromium \
     && apt-get update && apt-get install -y --no-install-recommends xvfb xauth x11vnc novnc websockify socat \
     && rm -rf /var/lib/apt/lists/*
+# 保留上面的 Playwright Chromium 给 coder 无头截图用；她日常上网改用正式版 Google Chrome 直接启动（不带 --enable-automation）。
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk \
+    && playwright install chrome \
+    && rm -rf /var/lib/apt/lists/*
 COPY deploy/browser.sh /app/deploy/browser.sh
 USER 10009:10009
 CMD ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24 -nolisten tcp", "bash", "/app/deploy/browser.sh"]

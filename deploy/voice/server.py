@@ -1,7 +1,7 @@
 """她的声音：身体自己的念的服务，跑在 voice 容器里，
 只有身体连得到（voice_inner），不出网；她改不到这里，工作室里她自己那份照旧是她的。
 
-念日语用 voice/chibi，念中文用 voice/mandarin，都是 CPU 上的小模型。模型文件不在镜像里，从 VOICE_MODEL_DIR 指的目录读，
+念日语用 voice/chibi，念中文用 voice/mandarin，都是 CPU 上的小模型，出 48 kHz（中文念完借 chibi 补高音的那段）。模型文件不在镜像里，从 VOICE_MODEL_DIR 指的目录读，
 要哪几个见两边的 FILES；只载入一次。
 
 POST /say  {"text": "...", "language": "日语", "tone": "吐槽"} → 200 audio/wav；字不对 400；还没载入完 503；没念成 500（原因在正文里）。
@@ -67,9 +67,9 @@ class Voice:
             if asked is not None and time.monotonic() - asked > STALE_SECONDS:
                 return None
             t0 = time.time()
-            wav = self._mandarin.render(text) if language == "中文" else _wav(self._chibi.render(text, tone))
+            wave = self._chibi.brighten(_wave(self._mandarin.render(text))) if language == "中文" else self._chibi.render(text, tone)
             log(f"念了 {len(text)} 字{language}，{time.time() - t0:.2f} 秒")
-        return wav
+        return _wav(wave)
 
 
 def check_text(text) -> str | None:
@@ -77,6 +77,13 @@ def check_text(text) -> str | None:
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_CHARS:
         return f"text 要是 1 到 {MAX_CHARS} 字"
     return None
+
+
+def _wave(wav: bytes):
+    """WAV 读成波形。"""
+    import soundfile
+
+    return soundfile.read(io.BytesIO(wav), dtype="float32")[0]
 
 
 def _wav(wave) -> bytes:

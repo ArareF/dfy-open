@@ -22,6 +22,7 @@ from scripts.monitor_demo import NOW, seed
 def test_账和时间轴(tmp_path):
     store, _, _ = seed(tmp_path)
     store.record_call({"at": NOW - 86400, "cost": 1, "purpose": "手", "model": "gemini", "provider": "google", "ok": False})
+    store.record_call({"at": NOW - 60, "cost": 0, "purpose": "手", "model": "gemini", "provider": "google", "ok": False})
     store.close()
     reader = Reader(tmp_path / "dfy.sqlite3")
     data = reader.snapshot(NOW)
@@ -117,7 +118,8 @@ def test_日账跨清理保留合计和交叉明细(tmp_path):
     before = reader.bill(NOW, midnight(at))
     assert before["providers"] == [{"name": "Google", "cost": .3}]
     assert len(before["details"]) == 2
-    assert "Google · 画画" in before["failing"]
+    assert not before["failing"]  # 久远的失败不长期挂在模型状态里
+    assert "Google · 画画" in reader.bill(at + 60, midnight(at))["failing"]
     assert before["details"][0] == {"provider": "Google", "model": "gemini", "purpose": "看图",
                                     "calls": 2, "failed": 1, "read": 20, "written": 4, "cost": .2}
     for now in (NOW, NOW, NOW + 120):

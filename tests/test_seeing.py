@@ -629,3 +629,38 @@ def test_画好了发完才一起告诉她(tmp_path):
         await rig.hands.close()
         await rig.stop()
     run(scenario)
+
+
+def test_睡着不轮询群闲聊且看消息图片走低清不重复送已检图(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        sleeping = True
+        rig.see.asleep = lambda: sleeping
+        seen_inputs = []
+        orig_decide = rig.decide
+
+        def spy(content, questions):
+            seen_inputs.append((content, set(questions)))
+            return orig_decide(content, questions)
+        rig.fake.decide = spy
+        await rig.start()
+        img = BytesIO()
+        Image.new("RGB", (16, 16), "blue").save(img, "PNG")
+        pic1 = rig.see.pictures.add(img.getvalue())
+        pic2 = rig.see.pictures.add(img.getvalue())
+        rig.hear("夜里闲聊1", YARD, images=(pic1,))
+        await rig.pass_(config.GROUP_SECONDS + 20)
+        assert not seen_inputs  # 睡着时不轮询未专注群的闲聊
+        sleeping = False
+        rig.hear("早安图", YARD, images=(pic2,))
+        await rig.pass_(config.GROUP_SECONDS + 20)
+        assert len(seen_inputs) == 1
+        blocks = [b for b in seen_inputs[0][0] if b["type"] == "image"]
+        assert len(blocks) == 2 and all(b.get("resolution") == "low" for b in blocks)
+        # 下一批再来新消息，前两条已 checked 的不再重传图片
+        rig.hear("再聊一句", YARD)
+        await rig.pass_(config.GROUP_SECONDS + 20)
+        assert len(seen_inputs) == 2
+        assert not [b for b in seen_inputs[1][0] if b["type"] == "image"]
+        await rig.stop()
+    run(scenario)

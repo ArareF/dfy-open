@@ -129,6 +129,21 @@ def test_编号挑错了退回重挑(tmp_path):
     run(scenario)
 
 
+def test_话写在想做的事里就照抄改过的不带(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path, *(called(("voice", {"where": "qq-1", "text": words})) for words in
+                              ("雪停了，看得清吗", " ", "$原话", "雪停了，看得见吗")))
+        rig.tool("voice", sends=True, parameters={"where": "", "text": ""})
+        await rig.hands.start()
+        await rig.want("念一句给小院听，写的是：「雪停了，看得见吗」")
+        results = [m["content"] for m in rig.fake.requests[-1]["messages"] if m["role"] == "tool"]
+        assert [r.startswith("没做：她没单独写要发的字") for r in results] == [True, True, True, False]
+        [(_, call, args)] = rig.ran
+        assert args["text"] == call.text == "雪停了，看得见吗"
+        await rig.hands.close()
+    run(scenario)
+
+
 def test_发送失败顺带给其他没做成和要问的马上说(tmp_path):
     async def scenario():
         async def broken(call, args):

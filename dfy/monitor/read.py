@@ -84,7 +84,7 @@ class Reader:
                             GROUP BY bill_company(json_extract(raw, '$.provider')), bill_model(json_extract(raw, '$.model')),
                                      CASE WHEN bill_model(json_extract(raw, '$.model')) = ''
                                           THEN bill_purpose(json_extract(raw, '$.purpose')) ELSE '' END)
-        """, (now - config.CALLS_SECONDS, now)):
+        """, (now - config.MONITOR_MODEL_FAIL_SECONDS, now)):
             latest[model or f"{provider} · {purpose}"] = ok
         rows = {k: [{"name": name, "cost": round(cost, 6)} for name, cost in v.items()] for k, v in groups.items()}
         return rows | {"today": groups["days"][f"{local(now):%Y-%m-%d}"], "total": sum(groups["days"].values()),

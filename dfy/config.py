@@ -99,6 +99,7 @@ BURST_SECONDS = 12  # 没说完最多等这么久；群里一直不停的，也�
 GROUP_SECONDS = 600  # 没专注的群，隔这么久才问一次
 UNREAD_SECONDS = 12 * 3600  # 群里再早的不算没看过
 UNREAD_COUNT = 100  # 群里没看过的最多算这么多条
+JUDGE_ITEMS = 30  # 单次判断群消息或查指令最多带最近多少条未读，避免积压滚雪球
 CHAT_PAGE = 20  # 点开、往上翻，一次给几条
 PICTURES_AT_ONCE = 8  # 一次最多给几张原图
 PICTURE_QUALITY = 85
@@ -161,6 +162,7 @@ HISTORY_PAGE = 40  # 翻以前聊的，一页几条
 # ---- 监视器 ----
 MONITOR_PORT = 8083
 MONITOR_STALE_SECONDS = 180  # 这么久没有新记录，就算停住了
+MONITOR_MODEL_FAIL_SECONDS = 2 * 3600  # 只把最近这段时间内最后一次失败的模型标成没叫通
 MONITOR_CHART_SECONDS = 6 * 3600  # 身体的起伏画多久
 MONITOR_COOKIE_SECONDS = 30 * 86400  # 登一次记多久
 MONITOR_FORM_BYTES = 4096

@@ -62,6 +62,14 @@ class Chibi:
         """念一段，交回波形。没有能念的字就抛 ValueError。"""
         return self._mouth.submit(self._render, text, tone).result()
 
+    def brighten(self, wave: np.ndarray) -> np.ndarray:
+        """24 kHz 的波形补上 12 kHz 以上，交回 48 kHz。中文也用这个。"""
+        return self._mouth.submit(self._brighten, wave).result()
+
+    def _brighten(self, wave: np.ndarray) -> np.ndarray:
+        wave = lift(wave, self.air)
+        return wave / max(1, abs(wave).max() / PEAK)
+
     def _render(self, text: str, tone: str | None) -> np.ndarray:
         text = _FRACTION.sub(r"\2分の\1", text)  # 比分、进度（17/21）：不改的话读音模型会念成几月几日
         which, waves = tone_index(tone), []
@@ -72,8 +80,7 @@ class Chibi:
                 continue
         if not waves:
             raise ValueError("没有可朗读的日语")
-        wave = lift(refine(np.concatenate(waves)), self.air)
-        return wave / max(1, abs(wave).max() / PEAK)
+        return self._brighten(refine(np.concatenate(waves)))
 
     @torch.inference_mode()
     def _speak(self, text: str, seed: int, tone: int) -> np.ndarray:

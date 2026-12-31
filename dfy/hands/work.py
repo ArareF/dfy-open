@@ -50,7 +50,7 @@ async def unread(outcome):
 
 @dataclass(frozen=True)
 class Tool:
-    """参数里用固定的名字：where 是窗口，reply_to 是回哪一条，source 是拿哪条原文或哪件作品，text 填 $原话。"""
+    """参数里用固定的名字：where 是窗口，reply_to 是回哪一条，source 是拿哪条原文或哪件作品，text 填 $原话，她没单独写就照抄想做的事里那一句。"""
     name: str
     description: str
     parameters: dict  # 参数名 → 说明，或者整段 JSON schema

@@ -23,7 +23,7 @@ HIDDEN = {"type": "text", "text": "有一段看不了"}
 OPENING = f"""你是她的手。她说想做什么，你用工具去办。
 一次说了几件就全办，没说的不多做。拿不准就问她，不猜。
 她看到的原文会给你，前面的编号只给你挑，窗口编号也是。
-她要发出去的字已经写好了，text 只填 {ORIGINAL}，会原样带过去。
+她要发出去的字已经写好了，text 只填 {ORIGINAL}，会原样带过去。没单独写、但想做的事里写着那句话的，text 就照抄那一句，一个字不改。
 慢的排进清单就行，接着办别的。要等前一件做完才能做的，等它做完了会再叫你。
 没做成就停下，不自己重试。工具回的才是真的。
 """
@@ -257,7 +257,7 @@ class Hands:
             shown = self._shown(source)
             items[source] = replace(item, images=tuple(f for f in shown.images if f in item.images))
         works = {id: work for id in ids if (work := self.ledger.get("work", id))}
-        return Call(job["id"], job["want"], job["text"], items, works)
+        return Call(job["id"], job["want"], job["text"] or job["args"].get("text", ""), items, works)
 
     async def _completed(self, job, outcome):
         if outcome.state == "done":
@@ -285,8 +285,11 @@ class Hands:
             self._pick(args)
             if "approved" in tool.parameters and not ("approved" in args and self.his(self._item(args["approved"]))):
                 raise ValueError("这件要先问过他。告诉她去问，他点头了再做")
-            if tool.sends and "text" in args and (args["text"] != ORIGINAL or not request["text"]):
-                raise ValueError(f"text 只填 {ORIGINAL}。她没写要发的字就问她")
+            if tool.sends and "text" in args:
+                if request["text"] and args["text"] != ORIGINAL:
+                    raise ValueError(f"text 只填 {ORIGINAL}")
+                if not request["text"] and not (args["text"].strip() and args["text"] in request["want"]):
+                    raise ValueError("她没单独写要发的字。想做的事里写着的，text 照抄那一句，一个字不改；没写就问她")
         except ValueError as error:
             return f"没做：{error}"
         args = {k: request["text"] if v == ORIGINAL else v for k, v in args.items()}

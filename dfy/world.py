@@ -33,7 +33,8 @@ class World:
         self.kind = "歇着"  # 上一轮在干什么
 
         self.hands = Hands(self.store, clock, self.models, self.recall)
-        self.seeing = Seeing(self.store, clock, self.models, app.files, lambda: self.body.threshold())
+        self.seeing = Seeing(self.store, clock, self.models, app.files, lambda: self.body.threshold(),
+                             asleep=lambda: self.body.sleeping)
         self.memory = Memory(self.store, clock, self.models, app.brain, soul, self.note, lambda: self.body.full(),
                              him=self.him)
         self.body = Body(self.store, clock, self.memory.tidy, chance, self.store.pending, app.heart.poke)
@@ -135,10 +136,11 @@ class World:
         return self.face.sound_files(source) + [file for kind, file in self.chat.media.attachments(source) if kind == "voice"]
 
     async def private(self, text, images=()):
-        """要给外人看到的字和图，查有没有带出他的私事。"""
-        secrets = self.secrets.read_text(encoding="utf-8").splitlines() if self.secrets.exists() else []
-        content = [*([{"type": "text", "text": text}] if text else []), *({"type": "image", "file": f} for f in images)]
-        return await check_privacy(self.models, content, [*secrets, self.memory.soul.read(f"认识的人/{self.him}")])
+        """要给外人看到的字和图，只对照私事.txt 查有没有带出他的私事。"""
+        secrets = [line for line in self.secrets.read_text(encoding="utf-8").splitlines() if line.strip()] if self.secrets.exists() else []
+        content = [*([{"type": "text", "text": text}] if text else []),
+                   *({"type": "image", "file": f, "resolution": "low"} for f in images)]
+        return await check_privacy(self.models, content, secrets)
 
     async def moved(self, spent):
         """记下这一轮在做什么，忙不忙由实际活动决定。"""

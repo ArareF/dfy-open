@@ -46,7 +46,8 @@ async def check(models, items, pictures, questions, context=(), sources=()):
             item = quoted(item, source)
         number = f"编号 {numbers[item.id]}，" if item.id in numbers else ""
         content.append({"type": "text", "text": f"{number}{item.place.label}，{item.who}：{item.text}"})
-        content += [{"type": "image", "file": f} for f in item.images if pictures.has(f)]
+        if item.id in numbers:
+            content += [{"type": "image", "file": f, "resolution": "low"} for f in item.images if pictures.has(f)]
     try:
         answer = await models.decide(content, questions | hidden, "看消息")
     except (Unavailable, Rejected) as error:
@@ -88,9 +89,9 @@ async def strike(models, text, images=()):
 
 
 class Seeing:
-    def __init__(self, store, clock, models, files, threshold):
-        """threshold()：闲事的门槛，0 到 1，由身体给。"""
-        self.store, self.clock, self.models, self.threshold = store, clock, models, threshold
+    def __init__(self, store, clock, models, files, threshold, asleep=lambda: False):
+        """threshold()：闲事的门槛，0 到 1，由身体给；asleep()：睡着时不轮询闲聊。"""
+        self.store, self.clock, self.models, self.threshold, self.asleep = store, clock, models, threshold, asleep
         self.pictures = Pictures(store, files, clock)
         self.typing = Typing(store, clock, models, self.pictures, self.resolve, self.focus)
         self.focused = store.get("focused", {})  # 哪个地方 → [专注到几点, 名字]
@@ -243,17 +244,19 @@ class Seeing:
         self.store.put("muted", sorted(self.muted))
 
     async def _idle(self, id):
-        if id in self.muted:
+        if id in self.muted or self.asleep():
             return self.last[id]
         wait = self.asked.get(id, 0) + config.GROUP_SECONDS - self.clock.now()
         while wait > 0 and not self.looking(id):
             step = min(wait, config.PAUSE_SECONDS)
             await self.clock.sleep(step)
-            if id in self.muted:
+            if id in self.muted or self.asleep():
                 return self.last[id]
             wait -= step
         if self.looking(id):
             return None
+        if self.asleep():
+            return self.last[id]
         seen, self.asked[id] = self.last[id], self.clock.now()
         if self._untold(id) and (await self._judge(id, worth=WORTH)).get("worth", 0) >= self.threshold():
             self._let(id, worth=True)
@@ -263,7 +266,7 @@ class Seeing:
         return [i for i in self.store.pending() if i.place.id == place]
 
     async def _judge(self, place, **questions):
-        items = self._waiting(place)
+        items = self._waiting(place)[-config.JUDGE_ITEMS:]
         ids = {i.id for i in items}
         context = [i for i in self.store.page(place, "", config.CHAT_PAGE) if i.id not in ids]
         return await self._ask(items, questions, context) if items else {}
