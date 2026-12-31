@@ -27,11 +27,11 @@ DISMISS = re.compile(r'^(拒绝所有|仅必要|关闭广告|Reject all|Only nec
 class WebPage:
     def __init__(self, browser):
         self.browser = browser
-        self.responses, self.tasks, self.count = {}, {}, {}
+        self.responses, self.tasks, self.count, self.api_count = {}, {}, {}, {}
         self.listeners = {}
 
     async def prepare(self, id, page):
-        self.responses[id], self.tasks[id], self.count[id] = [], set(), 0
+        self.responses[id], self.tasks[id], self.count[id], self.api_count[id] = [], set(), 0, 0
         await page.add_init_script(MUTE)
 
         async def received(response):
@@ -44,6 +44,7 @@ class WebPage:
         def capture(response):
             self.count[id] += 1
             if API.fullmatch(response.url):
+                self.api_count[id] += 1
                 task = asyncio.create_task(received(response))
                 self.tasks[id].add(task)
                 task.add_done_callback(self.tasks[id].discard)
@@ -54,20 +55,26 @@ class WebPage:
         page, capture = self.listeners.pop(id)
         page.remove_listener("response", capture)
         await asyncio.gather(*self.tasks.pop(id))
-        del self.responses[id], self.count[id]
+        del self.responses[id], self.count[id], self.api_count[id]
 
-    async def settle(self, id):
-        """等网页自己忙完：有一小会儿没再收到东西，就算停下了。"""
+    async def settle(self, id, page):
+        """等网页自己忙完：抓到目标接口回包后，接口静默即放行；不因埋点、心跳等无关请求干等。"""
+        host = urlsplit(page.url).hostname or ""
+        api_only = host == "x.com" and not page.url.startswith(("https://x.com/messages", "https://x.com/compose"))
         for _ in range(config.WEB_SETTLE_TRIES):
-            before = self.count[id]
+            before_all, before_api = self.count[id], self.api_count[id]
             await asyncio.sleep(config.WEB_SETTLE_SECONDS)
-            if self.count[id] == before and not self.tasks[id]:
+            if self.tasks[id]:
+                continue
+            if self.api_count[id] > 0 and self.api_count[id] == before_api:
+                return
+            if not api_only and self.api_count[id] == 0 and self.count[id] == before_all:
                 return
 
     async def act(self, id, page, operation, args):
         b = self.browser
         if operation == "screen":
-            await self.settle(id)
+            await self.settle(id, page)
             await self.dismiss(id, page)
             got = await b.read(id, page)
             host = urlsplit(page.url).hostname
@@ -114,6 +121,7 @@ class WebPage:
         elif operation == "back":
             await page.go_back(wait_until="domcontentloaded")
         elif operation == "navigate":
+            self.api_count[id] = 0
             await b.goto(page, await b.destination(args["url"]))
         elif operation == "inbox":
             async with page.expect_response("**/youtubei/v1/notification/get_notification_menu*"):

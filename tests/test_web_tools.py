@@ -366,3 +366,40 @@ def test_remote_open_focus_and_private_cursor_are_separate(tmp_path):
         await remote.http.aclose()
         store.db.close()
     asyncio.run(scenario())
+
+
+def test_x_reads_full_note_tweet_and_settle_ignores_unrelated_pings(tmp_path, monkeypatch):
+    from sandbox.tools.x.current.main import Twitter
+
+    tool = Twitter("x", tmp_path, tmp_path / "data", lambda *_: None)
+    rows = tool.parse({"url": "https://x.com/i/api/graphql/x/TweetDetail", "status": 200, "body": {
+        "__typename": "Tweet",
+        "legacy": {"id_str": "202", "created_at": "Thu Dec 31 04:13:00 +0000 2026", "full_text": "short truncated..."},
+        "note_tweet": {"note_tweet_results": {"result": {"text": "full long star party notice without truncation"}}},
+        "core": {"user_results": {"result": {"core": {"name": "Star", "screen_name": "star_example"}}}},
+    }})
+    tool.db.close()
+    assert len(rows) == 1 and rows[0]["body"] == "full long star party notice without truncation"
+
+    # 验证抓到目标 API 回包后，即使页面持续有无关埋点请求，settle 也不会硬等满全部轮次。
+    monkeypatch.setattr(config, "WEB_SETTLE_SECONDS", .05)
+    monkeypatch.setattr(config, "WEB_SETTLE_TRIES", 10)
+    from dfy.exit.webpage import WebPage
+
+    async def run_settle():
+        wp = WebPage(None)
+        wp.responses["p"], wp.tasks["p"], wp.count["p"], wp.api_count["p"] = [], set(), 1, 1
+        class DummyPage:
+            url = "https://x.com/search?q=star"
+        async def noise():
+            for _ in range(30):
+                wp.count["p"] += 1
+                await asyncio.sleep(.02)
+        bg = asyncio.create_task(noise())
+        t0 = asyncio.get_running_loop().time()
+        await wp.settle("p", DummyPage())
+        elapsed = asyncio.get_running_loop().time() - t0
+        bg.cancel()
+        await asyncio.gather(bg, return_exceptions=True)
+        assert elapsed < .25  # 1 轮（0.05s）即放行，而不是等满 10 轮（0.5s）
+    asyncio.run(run_settle())

@@ -34,8 +34,9 @@ CMD ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24 -nolisten tcp", "bash", "/ap
 
 FROM browser AS coder
 USER root
+ARG CODEX_VERSION=0.180.0
 # 换版本前先核对 coder/worker.py 用到的参数
-RUN npm install -g @openai/codex@0.180.0 && npm cache clean --force
+RUN npm install -g "@openai/codex@${CODEX_VERSION}" && npm cache clean --force
 COPY --from=code / /app/
 USER 10009:10009
 CMD ["python", "-m", "coder", "/run/coder.env"]

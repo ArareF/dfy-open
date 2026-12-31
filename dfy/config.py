@@ -14,6 +14,17 @@ EAR = {"id": "qwen/qwen3.8-omni-flash", "url": "https://openrouter.ai/api/v1/cha
                                               "provider": {"data_collection": "deny"}}}
 DECISION = {"id": "gemini-decision-2", "url": "https://generativelanguage.googleapis.com/v1beta/decisions",
             "key": "GEMINI_API_KEY", "price": (0.1, 0.1, 0)}
+# DeepSeek 搜索 / 抓取（普通 HTTP 接口，按成功次数计费，与 token 无关）
+DEEPSEEK_SEARCH_URL = "https://api.deepseek.com/v1/tools/search"
+DEEPSEEK_FETCH_URL = "https://api.deepseek.com/v1/tools/fetch"
+SEARCH_COUNT = 5  # 默认一次搜几条
+SEARCH_MAX_COUNT = 10
+SEARCH_QUERY_CHARS = 128
+SEARCH_IMAGES_SHOW = 4  # 搜图最多带回几张缩略图给她看
+FETCH_URL_CHARS = 8192
+FETCH_CONTENT_CHARS = 12_000  # 单页抓取正文上限
+SEARCH_PRICE_USD = 0.00075  # 每成功调用一次的美元价格
+SEARCH_TIMEOUT_SECONDS = 30
 # DeepSeek 官方：这几个钟点以外、还有周末，半价
 PEAK_HOURS_UTC = ((1, 4), (6, 10))
 OFFPEAK = 0.5
@@ -200,8 +211,8 @@ MOUSE_STEPS = 24  # 动键鼠最多点几下
 WORK_QUALITY = 90
 
 # ---- 推特、油管、B 站、浏览器 ----
-WEB_SETTLE_SECONDS = 1.5  # 这么久没再收到东西，就当网页停下了
-WEB_SETTLE_TRIES = 8
+WEB_SETTLE_SECONDS = 0.8  # 这么久没再收到目标回包，就当网页停下了
+WEB_SETTLE_TRIES = 7
 WEB_SECONDS = 240  # 截一段视频最多等多久
 WEB_VIDEO_SECONDS = 30  # 一段最长几秒
 WEB_DANMAKU = 30  # 一段最多带几条弹幕

@@ -453,3 +453,86 @@ def test_非外发工具待核对不永久挂在清单且启动时清理历史�
         assert "p1" in rig.hands.queue.jobs
         await rig.hands.close()
     run(scenario)
+
+
+def test_deepseek网页搜索识图与抓正文走私事检查并记账(tmp_path):
+    from io import BytesIO
+    from PIL import Image
+    from dfy.hands.privacy import Permission
+    from dfy.hands.web import WebSearch
+    from dfy.hands.work import Call
+    from dfy.seeing.pictures import Pictures
+    from dfy.things import Arrived
+
+    async def scenario():
+        sent_bodies, recorded = [], []
+        png = BytesIO()
+        Image.new("RGB", (32, 32), "orange").save(png, "PNG")
+        png_bytes = png.getvalue()
+
+        def handler(request):
+            url = str(request.url)
+            if url == config.DEEPSEEK_SEARCH_URL:
+                body = json.loads(request.content)
+                sent_bodies.append(body)
+                if body["type"] == "text":
+                    return httpx.Response(200, json={"type": "text", "results": [{
+                        "title": "小镇天文台公告", "url": "https://example.com/sky",
+                        "site_name": "Example", "date": "2026-12-31T04:00:00+08:00", "summary": "今晚开放到十点",
+                    }]})
+                return httpx.Response(200, json={"type": body["type"], "results": [{
+                    "title": "雪地小狐狸原图", "url": "https://example.com/fox",
+                    "image": {"thumbnail_url": "https://images.deepseek.com/thumb/1.png",
+                              "originurl": "https://example.com/fox.png", "image_alt": "雪地狐狸"},
+                    "summary": "画师页面",
+                }]})
+            if url == config.DEEPSEEK_FETCH_URL:
+                return httpx.Response(200, json={"title": "声明全文", "content": "正文第一段"})
+            if url == "https://images.deepseek.com/thumb/1.png":
+                return httpx.Response(200, content=png_bytes)
+            raise AssertionError(url)
+
+        rig = Rig(tmp_path)
+        rig.models.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        rig.models.record = recorded.append
+        pics = Pictures(rig.store, tmp_path / "files", rig.clock)
+        (tmp_path / "files").mkdir(exist_ok=True)
+        pic_file = pics.add(png_bytes)
+
+        async def private(text, images=()):
+            if "私密" in text:
+                return Permission(False, "里面带出了他的私事，没搜。")
+            return Permission(True)
+
+        ws = WebSearch(rig.models, rig.clock, private, pics)
+        tools = {t.name: t for t in ws.tools()}
+        call = Call("c1", "搜", "", {"m1": Arrived("m1", "m1", YARD, "小岚", 0, 0, "这是啥", (pic_file,))}, {})
+
+        # 1. 文本搜索 + 私事拦截
+        blocked = await tools["web_search"].run(call, {"query": "私密住址"})
+        assert blocked.state == "failed" and "私事" in blocked.text
+        res = await tools["web_search"].run(call, {"query": "star party", "count": 3})
+        assert res.state == "done" and res.outside and "小镇天文台公告" in res.text
+        assert sent_bodies[-1] == {"type": "text", "query": "star party", "count": 3}
+
+        # 2. 以文搜图 + 缩略图下载
+        t2i = await tools["web_image_search"].run(call, {"query": "雪地狐狸"})
+        assert t2i.state == "done" and t2i.outside and len(t2i.images) == 1 and "雪地小狐狸原图" in t2i.text
+        assert sent_bodies[-1]["type"] == "text_to_image"
+
+        # 3. 以图搜图（从消息 source 取图转 base64）
+        i2i = await tools["web_image_search"].run(call, {"source": "m1", "query": "画师"})
+        assert i2i.state == "done" and sent_bodies[-1]["type"] == "image_to_image"
+        assert "base64" in sent_bodies[-1]["image"] and sent_bodies[-1]["query"] == "画师"
+
+        # 4. 抓网页正文 + 拒绝内网地址
+        local_err = await tools["web_fetch"].run(call, {"url": "http://127.0.0.1:8083/"})
+        assert local_err.state == "failed"
+        fetched = await tools["web_fetch"].run(call, {"url": "https://example.com/sky"})
+        assert fetched.state == "done" and fetched.outside and "正文第一段" in fetched.text
+
+        assert [r["purpose"] for r in recorded] == ["网页搜索", "以文搜图", "以图搜图", "抓网页"]
+        assert all(r["ok"] and r["cost"] == config.SEARCH_PRICE_USD for r in recorded)
+        await rig.models.http.aclose()
+        rig.store.close()
+    run(scenario)

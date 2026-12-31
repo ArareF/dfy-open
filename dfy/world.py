@@ -13,6 +13,7 @@ from .face import Face
 from .face.mouth import Voice
 from .face.sound import opus
 from .hands import Hands, check_privacy
+from .hands.web import WebSearch
 from .memory import Memory
 from .monitor.feed import Feed
 from .pastimes import Pastimes
@@ -35,6 +36,9 @@ class World:
         self.hands = Hands(self.store, clock, self.models, self.recall)
         self.seeing = Seeing(self.store, clock, self.models, app.files, lambda: self.body.threshold(),
                              asleep=lambda: self.body.sleeping)
+        if env.get("DEEPSEEK_API_KEY"):
+            for tool in WebSearch(self.models, clock, self.private, self.seeing.pictures).tools():
+                self.hands.register(tool)
         self.memory = Memory(self.store, clock, self.models, app.brain, soul, self.note, lambda: self.body.full(),
                              him=self.him)
         self.body = Body(self.store, clock, self.memory.tidy, chance, self.store.pending, app.heart.poke)

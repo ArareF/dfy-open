@@ -23,7 +23,8 @@ class Twitter(Web):
             when = when.astimezone(ZONE)
             url = f"https://x.com/{user['screen_name']}/status/{post['id_str']}"
             who = "我" if user["screen_name"] == self.get("me", "") else user["name"]
-            rows.append(item(post["id_str"], who, when.strftime("%m月%d日 %H:%M"), post["full_text"], url))
+            note = node.get("note_tweet", {}).get("note_tweet_results", {}).get("result", {}).get("text")
+            rows.append(item(post["id_str"], who, when.strftime("%m月%d日 %H:%M"), note or post["full_text"], url))
         return rows
 
 
