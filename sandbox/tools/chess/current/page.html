@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>下棋</title>
+<style>
+@font-face{font-family:Round;src:url('/font.woff') format('woff');font-display:swap}
+:root{--ink:#4a2f1d;--soft:#806650;--paper:#fffdf7;--edge:#6b452c;--rule:#eadcc2;--gold:#fdc85a;--sky:#cfe6ff;--hot:#b9451f;font:15px/1.6 Round,"Microsoft YaHei",sans-serif;color:var(--ink);background:var(--sky)}
+*{box-sizing:border-box}body{margin:0}button{font:inherit;color:inherit;cursor:pointer}h1,h2,p{margin:0}a{color:inherit}
+main{max-width:1080px;margin:auto;padding:24px 24px 40px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-bottom:16px}h1{font-size:26px}header nav{display:flex;gap:18px}
+.card{background:var(--paper);border:2px solid var(--edge);border-radius:18px;box-shadow:0 4px 0 var(--edge)}
+.layout{display:grid;grid-template-columns:minmax(0,710px) minmax(240px,1fr);gap:20px;align-items:start}
+.board-scroll{overflow:auto;padding-bottom:4px}.board{display:grid;aspect-ratio:1;padding:12px}
+.axis{display:grid;place-items:center;font-size:11px;color:var(--axis)}.cell{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;padding:0;background:transparent;display:grid;place-items:center;position:relative;min-width:0;touch-action:manipulation}
+.cell.edge-top{border-top:1px solid var(--line)}.cell.edge-left{border-left:1px solid var(--line)}.cell:disabled{cursor:default}.cell:focus-visible{outline:3px solid var(--accent);outline-offset:-3px;z-index:1}
+.stone{position:absolute;width:78%;height:78%;border-radius:50%;border:1.5px solid var(--black);box-shadow:0 2px 0 #0003}.black{background:var(--black)}.white{background:var(--white)}
+.last:after{content:"";position:absolute;width:18%;height:18%;background:var(--accent);border-radius:50%}.possible:not(:disabled):hover:before{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:var(--accent);opacity:.7}
+.intersections .cell{border:0;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}
+.intersections .cell.edge-left{background-size:50% 1px,1px 100%;background-position:right center,center}
+.intersections .cell.edge-right{background-size:50% 1px,1px 100%;background-position:left center,center}
+.intersections .cell.edge-top{--vertical:50%;--vertical-position:center bottom}
+.intersections .cell.edge-bottom{--vertical:50%;--vertical-position:center top}
+.intersections .cell.edge-top,.intersections .cell.edge-bottom{background-size:100% 1px,1px var(--vertical);background-position:center,var(--vertical-position)}
+.intersections .cell.edge-left.edge-top,.intersections .cell.edge-left.edge-bottom{background-size:50% 1px,1px var(--vertical);background-position:right center,var(--vertical-position)}
+.intersections .cell.edge-right.edge-top,.intersections .cell.edge-right.edge-bottom{background-size:50% 1px,1px var(--vertical);background-position:left center,var(--vertical-position)}
+.star{position:absolute;width:16%;height:16%;border-radius:50%;background:var(--line)}
+.info{padding:18px 20px 20px}h2{font-size:22px}#side{color:var(--soft)}.count{display:flex;gap:12px;margin-top:14px}.count div{flex:1;border:1.5px solid var(--rule);border-radius:12px;padding:8px 12px}.count strong{float:right;font-size:20px;line-height:1.2}
+#message{color:var(--hot);margin-top:12px}#message:empty{display:none}details{margin-top:14px;font-size:13px}summary{cursor:pointer;color:var(--soft)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;margin:6px 0 0}
+.zoom{display:none}
+@media(max-width:740px){main{padding:16px 14px 32px}h1{font-size:22px}.layout{grid-template-columns:minmax(0,1fr);gap:16px}.board{padding:8px}.board.enlarged{width:724px}.axis{font-size:10px}
+.zoom{display:block;margin:12px 0 0 auto;padding:8px 18px;min-height:44px;background:var(--gold);border:2px solid var(--edge);border-radius:22px}}
+</style>
+<main>
+  <header><h1 id="title">下棋</h1><nav><a href="/walk">走过的街</a><a href="/works">作品</a></nav></header>
+  <div class="layout"><section><div class="board-scroll"><div class="board card" id="board" aria-label="棋盘"></div></div><button class="zoom" id="zoom">放大棋盘</button></section>
+    <aside class="info card"><h2 id="turn"></h2><p id="side"></p>
+      <div class="count"><div>黑子<strong id="black"></strong></div><div>白子<strong id="white"></strong></div></div>
+      <p id="message" role="status" aria-live="polite"></p><details><summary>每一子在哪</summary><pre id="words"></pre></details>
+    </aside></div>
+</main>
+<script>
+const token=location.hash.slice(1)||sessionStorage.getItem('play-token');
+if(location.hash){sessionStorage.setItem('play-token',token);history.replaceState(null,'',location.pathname)}
+const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'}, gameId=location.pathname.split('/').pop();
+const el=id=>document.getElementById(id);let game,busy=false,timer;
+el('zoom').onclick=()=>{const large=el('board').classList.toggle('enlarged');el('zoom').textContent=large?'看整盘棋':'放大棋盘'};
+async function request(method='GET',body){const response=await fetch('/api/chess/'+encodeURIComponent(gameId),{method,headers,body:body&&JSON.stringify(body)});
+  if(response.status===401)throw Error('请从客户端重新打开。');const result=await response.json();if(!response.ok)throw Error(result.text);return result}
+function draw(next){game=next;const n=game.board.length, colors=['','黑','白'],mine=3-game.mine;
+  el('board').classList.toggle('intersections',game.placement==='intersections');
+  el('title').textContent=game.name;
+  el('turn').textContent=game.turn?(game.turn===mine?'轮到你了。':'轮到dfy了。'):(game.winner?colors[game.winner]+'子赢了。':'和棋了。');
+  el('side').textContent=game.paired?'你下'+colors[mine]+'子':'dfy自己下的';
+  el('words').textContent=game.text;for(const [key,value] of Object.entries(game.colors))el('board').style.setProperty('--'+key,value);
+  el('board').style.background=game.colors[game.surface];el('board').style.setProperty('--axis',game.colors[game.surface+'_axis']);el('board').style.setProperty('--line',game.colors[game.surface+'_line']);el('board').style.gridTemplateColumns=`20px repeat(${n},1fr)`;
+  el('board').style.gridTemplateRows=`20px repeat(${n},1fr)`;el('board').replaceChildren();
+  const axis=text=>{const a=document.createElement('span');a.className='axis';a.textContent=text;el('board').append(a)};axis('');for(let c=1;c<=n;c++)axis(c);
+  for(let r=0;r<n;r++){axis(r+1);for(let c=0;c<n;c++){const piece=game.board[r][c],button=document.createElement('button');
+    const possible=game.legal.some(([rr,cc])=>rr===r&&cc===c);button.className='cell'+(!r?' edge-top':'')+(!c?' edge-left':'')+(r===n-1?' edge-bottom':'')+(c===n-1?' edge-right':'')+(possible?' possible':'')+(game.last[0]===r&&game.last[1]===c?' last':'');
+    button.setAttribute('aria-label',`第${r+1}行第${c+1}列，${piece?colors[piece]+'子':'空位'}`);
+    button.disabled=busy||!game.paired||game.turn!==mine||!possible;button.onclick=()=>move(r+1,c+1);
+    if(game.stars.some(([rr,cc])=>rr===r&&cc===c)){const star=document.createElement('span');star.className='star';button.append(star)}
+    if(piece){const stone=document.createElement('span');stone.className='stone '+(piece===1?'black':'white');button.append(stone)}el('board').append(button)}}
+  el('black').textContent=game.board.flat().filter(p=>p===1).length;el('white').textContent=game.board.flat().filter(p=>p===2).length}
+async function move(row,column){if(busy)return;busy=true;clearTimeout(timer);const revision=game.revision;draw(game);el('message').textContent='';
+  try{await request('POST',{row,column,revision,id:[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('')})}catch(error){el('message').textContent=error.message}
+  finally{busy=false;draw(game);await load()}}
+async function load(){try{const next=await request();if(!game||next.revision!==game.revision)draw(next)}catch(error){el('message').textContent=error.message}
+  timer=setTimeout(load,(game?game.poll:2)*1000)}load();
+</script>
+</html>

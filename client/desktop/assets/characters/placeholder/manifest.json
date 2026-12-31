@@ -1,0 +1,703 @@
+{
+  "name": "placeholder",
+  "driver": "p2l",
+  "timeline": "rig/motions.json",
+  "rig": "rig/placeholder.p2lrt",
+  "rig_rect": [
+    -220,
+    0,
+    3500,
+    5250
+  ],
+  "postures": {
+    "asleep": {
+      "rig": "rig/placeholder_asleep.p2lrt",
+      "rig_rect": [0, 0, 1536, 1024]
+    },
+    "focus_left": {
+      "rig": "rig/placeholder_focus.p2lrt",
+      "rig_rect": [1280, 260, 2800, 4200],
+      "peek": 1,
+      "bounds": [0, 106, 610, 1390],
+      "touch": {"head": [1900, 1300, 675, 485], "face": [1660, 2080, 490, 345]}
+    },
+    "focus_right": {
+      "rig": "rig/placeholder_focus.p2lrt",
+      "rig_rect": [-1020, 260, 2800, 4200],
+      "peek": 3,
+      "bounds": [348, 106, 676, 1390],
+      "touch": {"head": [1080, 1300, 675, 485], "face": [1345, 2060, 490, 345]}
+    },
+    "peek_left": {
+      "rig": "rig/placeholder_peek_left.p2lrt",
+      "rig_rect": [
+        1260,
+        0,
+        2950,
+        4425
+      ]
+    },
+    "peek_right": {
+      "rig": "rig/placeholder_peek_right.p2lrt",
+      "rig_rect": [
+        -1150,
+        0,
+        2950,
+        4425
+      ]
+    },
+    "peek_top": {
+      "rig": "rig/placeholder_peek_top.p2lrt",
+      "rig_rect": [
+        305,
+        1875,
+        2450,
+        3675
+      ]
+    },
+    "peek_bottom": {
+      "rig": "rig/placeholder_peek_bottom.p2lrt",
+      "rig_rect": [
+        305,
+        -1070,
+        2450,
+        3675
+      ]
+    },
+    "lean_idle_left": {
+      "rig": "rig/placeholder_lean_idle_left.p2lrt",
+      "rig_rect": [
+        0,
+        0,
+        1024,
+        1536
+      ]
+    },
+    "lean_idle_right": {
+      "rig": "rig/placeholder_lean_idle_right.p2lrt",
+      "rig_rect": [
+        0,
+        0,
+        1024,
+        1536
+      ]
+    },
+    "lean_phone_left": {
+      "rig": "rig/placeholder_lean_phone_left.p2lrt",
+      "rig_rect": [
+        0,
+        0,
+        1024,
+        1536
+      ]
+    },
+    "lean_phone_right": {
+      "rig": "rig/placeholder_lean_phone_right.p2lrt",
+      "rig_rect": [
+        0,
+        0,
+        1024,
+        1536
+      ]
+    },
+    "held": {
+      "rig": "rig/placeholder_held.p2lrt",
+      "rig_rect": [
+        140,
+        0,
+        1160,
+        1740
+      ]
+    },
+    "held_phone": {
+      "rig": "rig/placeholder_held_phone.p2lrt",
+      "rig_rect": [
+        140,
+        0,
+        1160,
+        1740
+      ]
+    },
+    "wave": {
+      "rig": "rig/placeholder_wave.p2lrt",
+      "rig_rect": [
+        1260,
+        0,
+        2950,
+        4425
+      ]
+    },
+    "reach": {
+      "rig": "rig/placeholder_reach.p2lrt",
+      "rig_rect": [
+        0,
+        0,
+        1024,
+        1536
+      ]
+    },
+    "closer": {
+      "rig": "rig/placeholder_closer.p2lrt",
+      "rig_rect": [
+        0,
+        0,
+        1024,
+        1536
+      ]
+    }
+  },
+  "states": {
+    "awake": {
+      "scale": 1.32,
+      "bounds": [
+        120,
+        40,
+        784,
+        1450
+      ],
+      "touch": {
+        "face": [
+          1530,
+          1600,
+          540,
+          360
+        ],
+        "head": [
+          1530,
+          850,
+          740,
+          480
+        ]
+      },
+      "live": {
+        "clip": "PhoneListen",
+        "actions": {
+          "点头": "Nod",
+          "摇头": "Shake",
+          "认真听": "PhoneListen"
+        }
+      }
+    },
+    "asleep": {
+      "posture": "asleep",
+      "live": {"clip": "SleepBreath", "actions": {}},
+      "width_per_height": 0.78,
+      "touch": {
+        "face": [
+          1090,
+          630,
+          194,
+          135
+        ],
+        "head": [
+          1130,
+          378,
+          307,
+          173
+        ]
+      }
+    },
+    "disconnected": {
+      "scale": 1.32,
+      "bounds": [
+        120,
+        40,
+        784,
+        1450
+      ],
+      "touch": {
+        "face": [
+          1530,
+          1600,
+          540,
+          360
+        ],
+        "head": [
+          1530,
+          850,
+          740,
+          480
+        ]
+      },
+      "live": {
+        "clip": "PhoneListen",
+        "actions": {
+          "点头": "Nod",
+          "摇头": "Shake",
+          "认真听": "PhoneListen"
+        }
+      }
+    },
+    "peek_left": {
+      "posture": "peek_left",
+      "focus": "focus_left",
+      "bounds": [
+        0,
+        45,
+        710,
+        1800
+      ],
+      "scale": 1,
+      "live": {
+        "clip": "EdgeHold",
+        "actions": {
+          "平常": "EdgeReply",
+          "不好意思": "EdgeBashful",
+          "不高兴": "EdgeCross",
+          "抬头": "EdgeLook",
+          "转向你": "EdgeLook",
+          "愣一下": "EdgeTilt",
+          "认真听": "EdgeLook",
+          "点头": "EdgeNod",
+          "歪头": "EdgeTilt",
+          "摇头": "EdgeShake",
+          "移开视线": "EdgeGlance",
+          "低头垂耳": "EdgeLower",
+          "躲到角落": "EdgeRetreat",
+          "凑近看": "EdgeCloser",
+          "讨摸摸": "EdgeInvite",
+          "招手": "Hello",
+          "摆手": "Wave",
+          "探出来": "Peek",
+          "主动示意": "EdgeRest"
+        }
+      },
+      "touch": {
+        "face": [
+          1740,
+          1780,
+          510,
+          355
+        ],
+        "head": [
+          1750,
+          1010,
+          680,
+          440
+        ]
+      }
+    },
+    "peek_right": {
+      "posture": "peek_right",
+      "focus": "focus_right",
+      "bounds": [
+        314,
+        45,
+        710,
+        1800
+      ],
+      "scale": 1,
+      "live": {
+        "clip": "PeekRight",
+        "actions": {
+          "探出来": "RightEdgeLook",
+          "平常": "RightEdgeReply",
+          "不好意思": "RightEdgeBashful",
+          "不高兴": "RightEdgeCross",
+          "抬头": "RightEdgeLook",
+          "转向你": "RightEdgeLook",
+          "愣一下": "RightEdgeTilt",
+          "认真听": "RightEdgeLook",
+          "点头": "RightEdgeNod",
+          "歪头": "RightEdgeTilt",
+          "摇头": "RightEdgeShake",
+          "移开视线": "RightEdgeGlance",
+          "低头垂耳": "RightEdgeLower",
+          "躲到角落": "RightEdgeRetreat",
+          "凑近看": "RightEdgeCloser",
+          "讨摸摸": "RightEdgeCloser"
+        }
+      },
+      "peek": 2.92,
+      "touch": {
+        "face": [
+          1320,
+          1760,
+          510,
+          355
+        ],
+        "head": [
+          1310,
+          1010,
+          680,
+          440
+        ]
+      }
+    },
+    "peek_top": {
+      "posture": "peek_top",
+      "bounds": [
+        0,
+        0,
+        1024,
+        950
+      ],
+      "scale": 1,
+      "live": {
+        "clip": "PeekTop",
+        "actions": {
+          "平常": "EdgeReply",
+          "抬头": "EdgeLook",
+          "转向你": "EdgeLook",
+          "愣一下": "EdgeTilt",
+          "认真听": "EdgeLook",
+          "点头": "EdgeNod",
+          "歪头": "EdgeTilt",
+          "摇头": "EdgeShake"
+        }
+      },
+      "peek": 4.94,
+      "touch": {
+        "face": [
+          1530,
+          2320,
+          560,
+          370
+        ],
+        "head": [
+          1530,
+          3070,
+          780,
+          500
+        ]
+      }
+    },
+    "peek_bottom": {
+      "posture": "peek_bottom",
+      "bounds": [
+        0,
+        530,
+        1024,
+        1006
+      ],
+      "scale": 1,
+      "live": {
+        "clip": "PeekBottom",
+        "actions": {
+          "平常": "EdgeReply",
+          "抬头": "EdgeLook",
+          "转向你": "EdgeLook",
+          "愣一下": "EdgeTilt",
+          "认真听": "EdgeLook",
+          "点头": "EdgeNod",
+          "歪头": "EdgeTilt",
+          "摇头": "EdgeShake"
+        }
+      },
+      "peek": 6.96,
+      "touch": {
+        "face": [
+          1530,
+          2220,
+          560,
+          370
+        ],
+        "head": [
+          1530,
+          1440,
+          780,
+          500
+        ]
+      }
+    },
+    "lean_idle_left": {
+      "posture": "lean_idle_left",
+      "bounds": [
+        128,
+        18,
+        715,
+        1508
+      ],
+      "scale": 1.32,
+      "live": {
+        "clip": "LeanIdle",
+        "actions": {
+          "平常": "PocketPlain",
+          "开心": "PocketBright",
+          "不好意思": "PocketBashful",
+          "惊讶": "PocketAmazed",
+          "不高兴": "PocketCross",
+          "抬头": "PocketIn",
+          "转向你": "PocketIn",
+          "愣一下": "PocketTilt",
+          "认真听": "PocketHold",
+          "主动示意": "PocketAnswer",
+          "点头": "PocketNod",
+          "歪头": "PocketTilt",
+          "摇头": "PocketShake",
+          "移开视线": "PocketGlance",
+          "低头垂耳": "PocketLower",
+          "躲到角落": "PocketCover",
+          "凑近看": "PocketCloser",
+          "讨摸摸": "PocketCloser",
+          "摆手": "PocketWave",
+          "招手": "PocketWave",
+          "伸手邀请": "PocketInvite"
+        }
+      },
+      "touch": {
+        "face": [
+          495,
+          465,
+          111,
+          82
+        ],
+        "head": [
+          460,
+          240,
+          203,
+          137
+        ]
+      }
+    },
+    "lean_idle_right": {
+      "posture": "lean_idle_right",
+      "bounds": [
+        300,
+        16,
+        680,
+        1510
+      ],
+      "scale": 1.32,
+      "live": {
+        "clip": "PocketRight",
+        "actions": {
+          "开心": "RightPocketBright",
+          "不好意思": "RightPocketBashful",
+          "不高兴": "RightPocketCross",
+          "抬头": "RightPocketIn",
+          "转向你": "RightPocketIn",
+          "愣一下": "RightPocketTilt",
+          "主动示意": "RightPocketAnswer",
+          "点头": "RightPocketNod",
+          "歪头": "RightPocketTilt",
+          "摇头": "RightPocketShake",
+          "移开视线": "RightPocketGlance",
+          "低头垂耳": "RightPocketLower",
+          "凑近看": "RightPocketCloser",
+          "讨摸摸": "RightPocketCloser",
+          "平常": "RightPocketAnswer",
+          "躲到角落": "RightPocketLower",
+          "认真听": "RightPocketIn"
+        }
+      },
+      "touch": {
+        "face": [
+          624,
+          424,
+          107,
+          77
+        ],
+        "head": [
+          692,
+          220,
+          177,
+          120
+        ]
+      }
+    },
+    "lean_phone_left": {
+      "posture": "lean_phone_left",
+      "bounds": [
+        139,
+        17,
+        663,
+        1510
+      ],
+      "scale": 1.32,
+      "live": {
+        "clip": "PhoneBrowse",
+        "actions": {
+          "平常": "WallReply",
+          "开心": "WallHappy",
+          "惊讶": "WallSurprise",
+          "不好意思": "WallShy",
+          "不高兴": "WallDispleased",
+          "点头": "Acknowledge",
+          "摇头": "WallShake",
+          "歪头": "WallTilt",
+          "抬头": "Glance",
+          "转向你": "ListenIn",
+          "愣一下": "Startle",
+          "认真听": "WallListen",
+          "主动示意": "PhoneSignal",
+          "躲到角落": "ShyHuddle",
+          "移开视线": "ShyGlance",
+          "低头垂耳": "ShyBow",
+          "凑近看": "WallCloser",
+          "讨摸摸": "TiltListen"
+        }
+      },
+      "touch": {
+        "face": [
+          484,
+          481,
+          124,
+          85
+        ],
+        "head": [
+          391,
+          230,
+          202,
+          145
+        ]
+      }
+    },
+    "lean_phone_right": {
+      "posture": "lean_phone_right",
+      "bounds": [
+        248,
+        17,
+        729,
+        1510
+      ],
+      "scale": 1.32,
+      "live": {
+        "clip": "PhoneRight",
+        "actions": {
+          "点头": "PhoneNod",
+          "抬头": "PhoneNod",
+          "认真听": "PhoneNod",
+          "转向你": "PhoneNod"
+        }
+      },
+      "touch": {
+        "face": [
+          640,
+          460,
+          115,
+          86
+        ],
+        "head": [
+          675,
+          240,
+          205,
+          145
+        ]
+      }
+    },
+    "held": {
+      "posture": "held",
+      "bounds": [
+        -105,
+        0,
+        1234,
+        990
+      ],
+      "scale": 1.2,
+      "live": {
+        "clip": "PocketHeld",
+        "actions": {}
+      },
+      "grip": [
+        512,
+        0
+      ]
+    },
+    "held_phone": {
+      "posture": "held_phone",
+      "bounds": [
+        -105,
+        0,
+        1234,
+        990
+      ],
+      "scale": 1.2,
+      "live": {
+        "clip": "PhoneHeld",
+        "actions": {}
+      },
+      "grip": [
+        512,
+        0
+      ]
+    }
+  },
+  "expression": [
+    {
+      "name": "平常"
+    },
+    {
+      "name": "开心"
+    },
+    {
+      "name": "惊讶"
+    },
+    {
+      "name": "不好意思"
+    },
+    {
+      "name": "不高兴"
+    }
+  ],
+  "motion": [
+    {
+      "name": "点头"
+    },
+    {
+      "name": "歪头"
+    },
+    {
+      "name": "摆手"
+    },
+    {
+      "name": "摇头"
+    }
+  ],
+  "reaction": [
+    {
+      "name": "抬头"
+    },
+    {
+      "name": "转向你"
+    },
+    {
+      "name": "愣一下"
+    }
+  ],
+  "pose": [
+    {
+      "name": "躲到角落",
+      "about": "害羞地缩回去或遮住脸"
+    },
+    {
+      "name": "凑近看",
+      "about": "向前探身凑近看",
+      "posture": "closer"
+    },
+    {
+      "name": "讨摸摸",
+      "about": "歪头靠近，等你摸摸头"
+    },
+    {
+      "name": "招手",
+      "about": "探出手打招呼",
+      "posture": "wave"
+    },
+    {
+      "name": "移开视线",
+      "about": "害羞地避开目光"
+    },
+    {
+      "name": "低头垂耳",
+      "about": "低头垂下耳朵"
+    },
+    {
+      "name": "认真听",
+      "about": "停下手上的事看向你"
+    },
+    {
+      "name": "主动示意",
+      "about": "抬眼示意，等你回应"
+    },
+    {
+      "name": "探出来",
+      "about": "从边缘探出头来"
+    },
+    {
+      "name": "伸手邀请",
+      "about": "伸手邀请你靠近",
+      "posture": "reach"
+    }
+  ]
+}

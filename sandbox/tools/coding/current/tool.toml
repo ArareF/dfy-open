@@ -1,0 +1,18 @@
+seconds = 0  # 排着队的，不限时
+command = ["python", "main.py"]
+smoke = ["python", "try_it.py"]
+cancel = ["python", "main.py"]
+recover = true
+
+[actions.make]
+description = "做工具、网页、小游戏，或者接着改"
+required = ["prompt"]
+slow = true
+sends = false
+awaited = true
+usage = "make(prompt)，说想做什么；接着改或回答中途的问题时带上上次 cursor 的 project；做或改工具填 tool。做完交回作品和运行截图。"
+[actions.make.parameters]
+prompt = "想做什么、想改什么，或回答刚才的问题"
+project = "接着哪件事"
+tool = "要做或改的工具名"
+source = "参考哪条原文或作品"

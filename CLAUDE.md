@@ -1,28 +1,22 @@
-# dfy：一个自己活着的存在
+# dfy
 
 这是公开的快照，先看 [README.md](README.md)。
 
-## 文档
+## 东西在哪
 
-- `AI伴侣 架构设计（完整版）.md`：设计文档，冲突时以它为准。
-- `docs/代码地图.md`：每个子系统的代码在哪、现在怎么走。
-- `docs/部署.md`：服务器、`.env` 要填什么、各个服务怎么起。
-- `docs/桌宠客户端交接.md`：身体和客户端之间唯一的一份协议。客户端自己的说明在 `client/CLAUDE.md`。
-- `docs/新框架/框架图.html`、`docs/新框架/工具协议.html`：框架图，以及身体和工具之间怎么说话。
+- `架构/新架构.json`：架构图，每个模块谈定了什么写在它的「细节」（`note`）里。格式见 `docs/画板.md` 的「文件」一节。改一块之前先读它的细节，数字以 `dfy/config.py` 为准。
+- `dfy/`：她。各块在 `world.py` 里接到一起，怎么往上接看 `docs/地基.md`。`python -m dfy` 开起来，要先照 `.env.example` 写 `.env`。
+- `dfy/monitor/`：监视器网页，单独一个进程，`python -m dfy.monitor`。
+- `sandbox/`：她的沙盒，单独一个进程。看门的在 `dfy/exit/`。给她做工具看 `docs/工具怎么写.md`。
+- `coder/`：替她写代码的 Codex 那一头，单独一个进程。
+- `docs/客户端协议.md`：电脑、手机怎么跟她说话。`scripts/fake_server.py` 起一个假的她，给客户端联调。
+- `client/desktop/`、`client/phone/`：各看自己的 README。
+- `deploy/`：服务器上怎么开，步骤在 `docs/部署.md`。
+- `tests/`：一块一个文件，`.venv/Scripts/python -m pytest -q tests/test_哪块.py`，用假模型，不花钱。
+- `scripts/rehearse.py`：从头到尾走一遍。动了接线就跑它。
 
 ## 约束
 
-- 事件表只追加。状态是它的折叠，只经 `recorder.Recorder` 写入。
-- 时钟一律注入（`dfy/clock.py`），生活时区在 `dfy/config.py`。
-- 新加一样感官就写一个器官，别往 `dfy/core/life.py` 里长。新加工具要在 `dfy/core/cards.py` 的 `BODY` 里归进一块（`tests/test_abilities.py` 对账）。
-- 有几处提示词的问法是拿真对话、真画面比出来的（代码地图里标着），改之前先重新比。
-- 写给她的话是她自己身上的事：不出现"身体"这个角色，人称用"我"，不加括号补丁和解说。
-- 改协议时，身体和客户端在同一个提交里改。
-- 改依赖后 `uv lock`，再按 `deploy/requirements/*.txt` 开头写的命令重新导出。
-- 换行统一用 LF。运行时数据（`data/`、`*.db`）、`.env` 和自己写的种子不要提交。
-
-## 怎么跑
-
-- 环境：`uv venv` 后 `uv pip install -e .[dev]`。Windows 终端打印中文要设 `PYTHONIOENCODING=utf-8`。
-- 测试：`.venv/Scripts/python -m pytest`。用假模型，不出网、不花钱。有一批只在 Linux 上过得了。
-- 模拟一天：`scripts/simulate_day.py`，加 `--real` 才真调模型。
+- 模块自己保持普通，受什么控制就从外面接条件进来。
+- 她漏了、错了，先查是哪一段没接好，从那儿改，别往她眼前加提醒和用法说明。
+- 换行用 LF。`data/`、`.env` 不提交。

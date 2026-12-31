@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>走过的街</title>
+<link rel="stylesheet" href="/assets/collection.css">
+<style>
+.trip .preview{height:auto;aspect-ratio:16/10}.trip .preview img{object-fit:cover}.trip .badge{position:absolute;top:10px;right:10px}.trip .caption p{font-size:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}.photo{aspect-ratio:16/9;background:var(--sand);display:grid;place-items:center;color:var(--soft)}.photo img{width:100%;height:100%;object-fit:contain;min-height:0}
+#strip{display:flex;gap:8px;overflow-x:auto;padding:10px 20px 0}#strip button{flex:none;padding:0;border:2px solid var(--rule);border-radius:10px;overflow:hidden;background:var(--sand)}#strip button[aria-pressed=true]{border-color:var(--line)}.thumb{display:grid;place-items:center;width:84px;height:56px}.thumb img{width:100%;height:100%;object-fit:cover}
+.about{padding:16px 20px 20px}.about div{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}#street{font-size:22px}#note{white-space:pre-wrap;margin-top:8px}#map{display:block;width:100%;height:220px}.route{fill:none;stroke:var(--gold);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}circle{fill:var(--paper);stroke:var(--line);stroke-width:2.5;cursor:pointer}circle.on{fill:var(--gold);stroke-width:3}#trip-title{margin-bottom:12px;font-size:20px}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr);gap:16px}#map{height:180px}}
+@media(max-width:420px){.trip .caption p{font-size:14px}.trip .caption .meta{align-items:start;flex-direction:column;gap:0}}
+</style>
+<main>
+  <header><h1>走过的街</h1><span class="count" id="count"></span></header>
+  <nav class="tabs" id="navigation" aria-label="作品种类"></nav>
+  <div class="filters" id="filters">
+    <label class="search">搜索<input id="q" type="search" placeholder="搜地名和她写的话"></label>
+    <label>国家<select id="country"></select></label><label id="prefecture-label" hidden>都道府县<select id="prefecture"></select></label>
+    <label>年月<select id="month"></select></label><label class="check"><input id="kept" type="checkbox">只看收藏</label><button id="clear">清除筛选</button>
+  </div>
+  <p id="error" role="status"></p><p class="card" id="empty" hidden>没有符合条件的街。</p><div id="trips"></div>
+  <section id="detail" hidden>
+    <div class="controls"><button id="back">返回封面</button><div><button id="previous">上一趟</button><button id="next">下一趟</button></div></div>
+    <h2 id="trip-title"></h2>
+    <div class="layout"><article class="card"><div class="photo"><img id="photo" alt="" hidden><span id="missing"></span></div><div id="strip" role="group" aria-label="这一趟的照片"></div>
+      <div class="about"><div><h2 id="street"></h2><time id="date"></time><span class="badge" id="saved" hidden>收藏</span></div><p id="note"></p></div></article>
+      <aside class="card" id="route"><svg id="map" viewBox="0 0 340 220" role="group" aria-label="路线，上面是北"></svg></aside></div>
+  </section>
+</main>
+<script src="/assets/collection.js"></script>
+<script>
+const countries=new Intl.DisplayNames(['zh-CN'],{type:'region',style:'short'});
+let trips=[],shown=[],marks=new Map(),selected='';
+const hour=at=>new Date(at*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+const photo=visit=>file('/api/walks/'+visit.image);
+function thumb(visit){const span=node('span','thumb');if(visit.image)lazyImage(span,'/api/walks/'+visit.image,visit.street);else span.textContent='无照片';return span}
+async function select(visit){selected=visit.id;updateURL({visit:visit.id},{replace:true});el('street').textContent=visit.street;el('date').textContent=day(visit.at)+' '+hour(visit.at);
+  el('note').textContent=visit.note;el('saved').hidden=!visit.kept;el('photo').hidden=true;el('missing').textContent=visit.image?'':'没有照片';
+  for(const [id,[dot,button]] of marks){dot.classList.toggle('on',id===visit.id);button.setAttribute('aria-pressed',id===visit.id)}
+  marks.get(visit.id)[0].parentNode.append(marks.get(visit.id)[0]);if(!visit.image)return;
+  try{const url=await photo(visit);if(selected!==visit.id)return;el('photo').src=url;el('photo').alt=visit.street;el('photo').hidden=false}
+  catch(error){if(selected===visit.id)el('missing').textContent=error.message}}
+function shape(tag,attrs){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);el('map').append(n);return n}
+function map(visits){const cos=Math.cos(visits[0].lat*Math.PI/180),spots=visits.map(v=>[v.lon*cos,-v.lat]);
+  const side=k=>[Math.min(...spots.map(p=>p[k])),Math.max(...spots.map(p=>p[k]))],[left,right]=side(0),[top,bottom]=side(1);
+  const wide=Math.max((right-left)/280,(bottom-top)/160),scale=wide?1/wide:1,points=spots.map(([x,y])=>[170+(x-(left+right)/2)*scale,110+(y-(top+bottom)/2)*scale]);
+  shape('polyline',{class:'route',points:points.join(' ')});return points.map(([x,y])=>shape('circle',{cx:x,cy:y,r:7}))}
+function open(trip){const visits=trip.visits,index=shown.indexOf(trip);el('trip-title').textContent=trip.title+' · '+visits.length+' 站，'+trip.photos+' 张';
+  el('previous').disabled=index<=0;el('next').disabled=index<0||index===shown.length-1;
+  el('map').replaceChildren();el('strip').replaceChildren();el('strip').hidden=visits.length<2;el('route').hidden=new Set(visits.map(v=>v.lat+','+v.lon)).size<2;
+  const dots=map(visits);marks=new Map(visits.map((visit,i)=>{const dot=dots[i],button=node('button');button.append(thumb(visit));button.setAttribute('aria-label',`第 ${i+1} 张`);el('strip').append(button);
+    dot.setAttribute('role','button');dot.setAttribute('aria-label',visit.street);dot.tabIndex=0;button.onclick=dot.onclick=()=>select(visit);
+    dot.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(visit)}};return [visit.id,[dot,button]]}));
+  select(visits.find(v=>v.id===params().get('visit'))||visits[0])}
+function cover(trip){const button=node('button','trip picture card'),preview=node('div','preview'),caption=node('div','caption'),meta=node('div','meta');
+  if(trip.cover)lazyImage(preview,'/api/walks/'+trip.cover.image,trip.title);else preview.textContent='没有照片';if(trip.kept)preview.append(node('span','badge','收藏'));
+  meta.append(node('time','',day(trip.at)),node('span','count',trip.photos+' 张'));caption.append(node('p','',trip.title),meta);button.append(preview,caption);
+  button.onclick=()=>{history.replaceState({scroll:scrollY},'',location.href);updateURL({trip:trip.id,visit:null},{state:{fromGrid:true}});render();scrollTo(0,0)};return button}
+function facets(rows,key,test=()=>true){const counts=new Map();for(const trip of rows){for(const value of new Set(trip.visits.filter(test).map(v=>v[key]).filter(Boolean)))counts.set(value,(counts.get(value)||0)+1)}const picked=params().get(key);if(picked&&!counts.has(picked))counts.set(picked,0);return [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function render(){visible.disconnect();navigation('walk');const query=params(),country=query.get('country'),prefecture=query.get('prefecture');
+  const base=trips.filter(t=>matches(t,t.search)&&(!query.has('kept')||t.kept));
+  options(el('country'),'全部国家',facets(base,'country').map(([code,count])=>[code,countries.of(code)+' · '+count]));
+  el('prefecture-label').hidden=country!=='JP';options(el('prefecture'),'全部都道府县',facets(base,'prefecture',v=>v.country==='JP').map(([name,count])=>[name,name+' · '+count]));syncFilters();
+  shown=base.filter(t=>!country||t.visits.some(v=>v.country===country&&(country!=='JP'||!prefecture||v.prefecture===prefecture)));
+  el('count').textContent=shown.length+' 趟';const id=query.get('trip'),trip=trips.find(t=>t.id===id);el('detail').hidden=!trip;el('trips').hidden=!!trip;el('filters').hidden=!!trip;el('empty').hidden=!!trip||shown.length>0;
+  if(trip){open(trip);return}selected='';group(shown,el('trips'),'grid',cover);requestAnimationFrame(()=>scrollTo(0,history.state?.scroll||0))}
+for(const id of ['country','prefecture','kept'])el(id).onchange=()=>{const changes={[id]:id==='kept'?(el(id).checked?'1':null):el(id).value};if(id==='country')changes.prefecture=null;updateURL(changes);render()};
+for(const [id,step] of [['previous',-1],['next',1]])el(id).onclick=()=>{const index=shown.findIndex(t=>t.id===params().get('trip'));updateURL({trip:shown[index+step].id,visit:null},{replace:true});render();scrollTo(0,0)};
+el('back').onclick=()=>{if(history.state?.fromGrid)history.back();else{updateURL({trip:null,visit:null},{replace:true});render()}};
+get('/api/walks').then(r=>r.json()).then(visits=>{const grouped=new Map();for(const visit of visits){if(!grouped.has(visit.trip))grouped.set(visit.trip,[]);grouped.get(visit.trip).push(visit)}
+  trips=[...grouped].map(([id,visits])=>{visits.sort((a,b)=>a.at-b.at);const first=visits[0],last=visits.at(-1);return {id,visits,at:first.at,title:first.street===last.street?first.street:first.street+' — '+last.street,
+    photos:visits.filter(v=>v.image).length,cover:visits.find(v=>v.image),kept:visits.some(v=>v.kept),search:visits.map(v=>v.street+'\n'+v.note).join('\n')}}).sort((a,b)=>b.at-a.at);
+  setupFilters(trips,render);render()}).catch(report);
+</script>
+</html>

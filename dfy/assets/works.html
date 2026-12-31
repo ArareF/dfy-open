@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>作品集</title>
+<link rel="stylesheet" href="/assets/collection.css">
+<style>
+.sounds{display:grid;gap:14px}.sound{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;padding:16px 20px;align-items:center}.sound details{min-width:0}.sound summary{padding-right:4px}.sound .description{margin-top:12px}.transport{grid-column:1/-1;display:flex;gap:12px;align-items:center}.transport input{min-width:0;width:100%;accent-color:var(--line);height:28px}.elapsed{white-space:nowrap;color:var(--soft);font-size:13px}
+dialog{padding:20px;border:0;background:transparent;color:var(--ink);width:min(960px,100%);max-width:100%;max-height:100dvh;overflow:auto}dialog::backdrop{background:#2b1a13b8}.large{padding:14px}#large-image{display:block;max-width:100%;max-height:65dvh;width:auto;height:auto;margin:auto;background:var(--sand)}.large .caption{padding-bottom:6px}body:has(dialog[open]){overflow:hidden}
+@media(max-width:700px){.sound{padding:14px;gap:10px}.play{padding:6px 14px}dialog{padding:10px}.large{padding:10px}#large-image{max-height:60dvh}}
+</style>
+<main>
+  <header><h1>作品集</h1><span class="count" id="count"></span></header>
+  <nav class="tabs" id="navigation" aria-label="作品种类"></nav>
+  <div class="filters"><label class="search">搜索<input id="q" type="search" placeholder="搜名字和她写的话"></label><label>年月<select id="month"></select></label><button id="clear">清除筛选</button></div>
+  <p id="error" role="status"></p><p id="empty" class="card" hidden>没有符合条件的作品。</p>
+  <div id="images"></div><div id="sounds" hidden></div><div id="sites" hidden></div>
+</main>
+<dialog id="viewer" aria-label="看大图">
+  <article class="large card"><div class="controls"><span id="position"></span><div><button id="previous" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><button id="close">关闭</button></div></div>
+    <img id="large-image" alt=""><div class="caption"><p id="description" class="description"></p><time id="date"></time></div>
+  </article>
+</dialog>
+<script src="/assets/collection.js"></script>
+<script>
+const audio=new Audio(),soundRows=[];audio.preload='none';
+let pictures=[],sounds=[],sites=[],shown=[],selected=0,active=null,loaded=null,wantsPlay=false;
+const duration=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+const workFile=work=>file('/api/works/'+encodeURIComponent(work.id));
+function picture(work){const button=node('button','picture card'),preview=node('div','preview'),caption=node('div','caption');
+  lazyImage(preview,'/api/works/'+encodeURIComponent(work.id),firstLine(work.description));caption.append(node('p','',firstLine(work.description)),node('time','',day(work.at)));button.append(preview,caption);
+  button.setAttribute('aria-label','看大图：'+firstLine(work.description));button.onclick=()=>show(shown.indexOf(work));return button}
+function site(work){const link=node('a','site picture card'),preview=node('div','preview'),caption=node('div','caption');
+  link.href=work.url;if(token)link.target='_blank';link.rel='noopener noreferrer';
+  if(work.cover){const img=node('img');img.src=work.cover;img.alt=work.title;img.loading='lazy';preview.append(img)}else preview.textContent=[...work.title][0];
+  caption.append(node('p','',work.title),node('p','',work.description),node('time','',day(work.at)));link.append(preview,caption);return link}
+async function show(index){selected=index;const work=shown[index];el('large-image').removeAttribute('src');el('large-image').alt=firstLine(work.description);
+  el('description').textContent=work.description;el('date').textContent=day(work.at);el('position').textContent=`${index+1} / ${shown.length}`;
+  el('previous').disabled=index===0;el('next').disabled=index===shown.length-1;if(!el('viewer').open)el('viewer').showModal();
+  try{const url=await workFile(work);if(selected===index&&el('viewer').open)el('large-image').src=url}catch(error){report(error)}}
+el('previous').onclick=()=>show(selected-1);el('next').onclick=()=>show(selected+1);el('close').onclick=()=>el('viewer').close();
+el('viewer').onclick=event=>{if(event.target===el('viewer'))el('viewer').close()};
+el('viewer').onkeydown=event=>{if(event.key==='ArrowLeft'&&selected>0){event.preventDefault();show(selected-1)}if(event.key==='ArrowRight'&&selected<shown.length-1){event.preventDefault();show(selected+1)}};
+function buttons(){for(const row of soundRows){row.play.textContent=row===active&&wantsPlay?'暂停':'播放';row.play.setAttribute('aria-label',row.play.textContent+'：'+firstLine(row.work.description))}}
+function stop(){wantsPlay=false;audio.pause();buttons()}
+async function play(row){if(active===row&&wantsPlay){stop();return}audio.pause();active=row;wantsPlay=true;buttons();
+  try{const url=await workFile(row.work);if(active!==row||!wantsPlay)return;loaded=row;if(audio.src!==url)audio.src=url;else metadata();await audio.play()}
+  catch(error){if(active===row){stop();report(error)}}}
+function sound(work){const article=node('article','sound card'),details=node('details'),summary=node('summary','',firstLine(work.description)),playButton=node('button','play','播放');
+  details.append(summary,node('p','description',work.description));const info=node('div');info.append(details,node('time','',day(work.at)));
+  const transport=node('div','transport'),seek=node('input'),elapsed=node('span','elapsed','0:00');
+  seek.type='range';seek.min=0;seek.max=0;seek.step=.1;seek.value=0;seek.disabled=true;seek.setAttribute('aria-label','播放进度：'+firstLine(work.description));transport.append(seek,elapsed);transport.hidden=true;
+  const row={work,play:playButton,seek,elapsed,transport};soundRows.push(row);playButton.onclick=()=>play(row);seek.oninput=()=>{audio.currentTime=Number(seek.value)};
+  article.append(info,playButton,transport);return article}
+function metadata(){for(const row of soundRows){row.transport.hidden=row!==loaded;row.seek.disabled=row!==loaded}loaded.seek.max=audio.duration;progress()}
+audio.onloadedmetadata=metadata;
+function progress(){loaded.seek.value=audio.currentTime;loaded.elapsed.textContent=duration(audio.currentTime)+' / '+duration(audio.duration)}
+audio.ontimeupdate=()=>{if(audio.readyState>=1)progress()};audio.onended=stop;
+audio.onerror=()=>{stop();report(Error('这段声音没能播放。'))};
+function render(){stop();visible.disconnect();soundRows.length=0;const rows={images:pictures,sounds,sites};let name=params().get('tab');if(!Object.hasOwn(rows,name))name='images';
+  navigation(name,{images:pictures.length,sounds:sounds.length,sites:sites.length});shown=rows[name].filter(row=>matches(row,(row.title||'')+'\n'+row.description));
+  el('count').textContent=shown.length+' 件';el('empty').hidden=shown.length>0;for(const key of Object.keys(rows)){el(key).replaceChildren();el(key).hidden=key!==name}
+  group(shown,el(name),name==='sounds'?'sounds':'grid',{images:picture,sounds:sound,sites:site}[name]);buttons()}
+Promise.all(['/api/works','/api/sites'].map(path=>get(path).then(r=>r.json()))).then(([works,pages])=>{
+  pictures=works.filter(w=>w.kind==='image');sounds=works.filter(w=>w.kind==='audio');sites=pages;
+  setupFilters([...works,...pages],render);render()}).catch(report);
+addEventListener('pagehide',()=>audio.pause());
+</script>
+</html>

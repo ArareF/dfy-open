@@ -1,0 +1,8 @@
+.godot/
+shots/
+build/
+dist/
+*.log
+ears/native.exe
+*.obj
+*.pdb

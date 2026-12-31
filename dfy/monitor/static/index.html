@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dfy</title>
+  <link rel="icon" href="/static/assets/avatar.webp">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<main id="app">
+  <header>
+    <strong><img src="/static/assets/avatar.webp" alt="">dfy</strong>
+    <nav role="tablist" aria-label="页面">
+      <button id="tab-her" role="tab" aria-selected="true" aria-controls="her" data-page="her"><svg class="ico paw" viewBox="0 0 24 24" aria-hidden="true"><g stroke="none" fill="currentColor"><ellipse cx="4" cy="10" rx="2.6" ry="3.5"/><ellipse cx="9" cy="5.7" rx="2.6" ry="3.7"/><ellipse cx="15.5" cy="5.7" rx="2.6" ry="3.7"/><ellipse cx="20.5" cy="10.7" rx="2.6" ry="3.5"/><path d="M4.5 18Q12 4 20 18C21 25 14 21 12 21S3 25 4.5 18"/></g></svg>她</button>
+      <button id="tab-machine" role="tab" aria-selected="false" aria-controls="machine" tabindex="-1" data-page="machine"><svg class="ico server" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="8" rx="3"/><rect x="2" y="13" width="20" height="8" rx="3"/><path d="M6 7h1m-1 10h1"/></svg>机器和钱<i id="issue-dot" hidden aria-label="有提醒"></i></button>
+    </nav>
+    <div class="updates">
+      <button id="alert" aria-expanded="false" aria-controls="issues" hidden><svg class="ico bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17q2-2 2-7a7 7 0 0 1 14 0q0 5 2 7ZM10 21h4M12 2V1"/></svg><span id="issue-summary"></span></button>
+      <time id="updated">连接中</time>
+    </div>
+  </header>
+  <ul id="issues" hidden></ul>
+  <section id="her" role="tabpanel" aria-labelledby="tab-her">
+    <section class="hero" aria-label="她现在的样子">
+      <div id="scenery" aria-hidden="true"></div>
+      <div class="stage">
+        <img id="portrait" src="/static/assets/idle.webp" alt="dfy">
+      </div>
+      <div class="hero-inner">
+        <div class="info">
+          <div class="meta">
+            <time id="hero-time"></time>
+            <div id="rhythm"><svg class="ico moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A10 10 0 0 1 9 3a9.5 9.5 0 1 0 11 12Z"/><path d="m17 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" stroke-width="1.2"/></svg><span id="night-hours"></span></div>
+          </div>
+          <div class="title"><h1 id="doing"></h1><p id="feeling"></p></div>
+          <div id="vitals"></div>
+        </div>
+      </div>
+    </section>
+    <div class="columns">
+      <section class="panel day">
+        <div class="heading">
+          <h2><svg class="ico cal" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4M17 3v4M3 11h18M8 16h2m4 0h2"/></svg><span id="day-title">今天</span></h2>
+          <div class="controls">
+            <button id="previous-day" aria-label="前一天">‹</button>
+            <input id="day-picker" aria-label="选择日期" type="date">
+            <button id="next-day" aria-label="后一天">›</button>
+            <button id="back-today">回今天</button>
+          </div>
+          <div class="controls">
+            <button id="zoom-out" aria-label="缩小">−</button>
+            <button id="zoom-in" aria-label="放大">+</button>
+            <button id="week-toggle" aria-expanded="false" aria-controls="week">看一周 ▾</button>
+          </div>
+        </div>
+        <p id="segment-detail" aria-live="polite"></p>
+        <div id="timeline" class="track" aria-label="活动时间轴">
+          <div id="segments"></div><i id="needle"></i><i class="cursor"></i>
+        </div>
+        <div class="hours"></div>
+        <div id="week" hidden></div>
+        <div class="day-foot"><div id="day-details" class="legend"></div><span id="day-total"></span></div>
+      </section>
+      <section class="panel">
+        <div class="heading"><h2><svg class="ico list" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 13 3 3 5-6"/></svg>手上的事</h2><small id="job-count"></small></div>
+        <div id="jobs"></div>
+      </section>
+      <section class="panel wide" id="changes">
+        <div class="heading">
+          <h2><svg class="ico chart" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 16l4-6 4 3 6-8"/></svg>变化</h2>
+          <nav role="tablist" aria-label="变化">
+            <button role="tab" aria-selected="true" data-plot="levels">身体</button>
+            <button role="tab" aria-selected="false" tabindex="-1" data-plot="messages">消息</button>
+            <button role="tab" aria-selected="false" tabindex="-1" data-plot="cost">花费</button>
+          </nav>
+        </div>
+        <div class="readings"><div class="legend" id="chart-summary"></div><span id="chart-value"></span></div>
+        <div class="plot">
+          <div id="scale"></div>
+          <div id="chart" class="track" tabindex="0" aria-label="用左右方向键查看读数">
+            <svg viewBox="0 0 1000 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <i class="cursor"></i>
+          </div>
+          <div class="hours"></div>
+        </div>
+        <div class="legend" id="provider-legend"></div>
+      </section>
+    </div>
+  </section>
+  <section id="machine" role="tabpanel" aria-labelledby="tab-machine" hidden>
+    <div class="columns">
+      <section class="panel"><h2><svg class="ico sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.6"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg>各家余额</h2><div id="balances"></div></section>
+      <section class="panel">
+        <h2><svg class="ico server" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="8" rx="3"/><rect x="2" y="13" width="20" height="8" rx="3"/><path d="M6 7h1m-1 10h1"/></svg>各处状态与服务器</h2>
+        <div id="services"></div>
+        <div class="host"><span id="cpu"></span><span id="memory"></span><span id="disk"></span></div>
+        <p id="runtime"></p>
+      </section>
+      <section class="panel wide">
+        <div class="heading">
+          <h2><svg class="ico chart" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 16l4-6 4 3 6-8"/></svg>钱花在哪里</h2><strong id="total" aria-label="累计美元"></strong>
+          <nav role="tablist" aria-label="账目分组">
+            <button role="tab" aria-selected="true" data-group="days">每天</button>
+            <button role="tab" aria-selected="false" tabindex="-1" data-group="providers">每家</button>
+            <button role="tab" aria-selected="false" tabindex="-1" data-group="purposes">每种用途</button>
+          </nav>
+        </div>
+        <div id="costs"></div>
+      </section>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,70 @@
+{
+  "url": "https://www.youtube.com/",
+  "expected": "雪地里的一只猫",
+  "screen": {
+    "state": "done",
+    "text": "雪地里的一只猫",
+    "page": "test",
+    "cursor": "https://www.youtube.com/",
+    "controls": [],
+    "visible": [],
+    "images": [],
+    "packets": [
+      {
+        "url": "https://www.youtube.com/youtubei/v1/browse",
+        "status": 200,
+        "body": {
+          "contents": [
+            {
+              "videoRenderer": {
+                "videoId": "abcdefghijk",
+                "ownerText": {
+                  "runs": [
+                    {
+                      "text": "小桥"
+                    }
+                  ]
+                },
+                "publishedTimeText": {
+                  "simpleText": "两小时前"
+                },
+                "title": {
+                  "runs": [
+                    {
+                      "text": "雪地里的一只猫"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "notification": {
+    "url": "https://www.youtube.com/youtubei/v1/notification/get_notification_menu",
+    "status": 200,
+    "body": {
+      "actions": [
+        {
+          "notificationRenderer": {
+            "shortMessage": {
+              "simpleText": "小桥回复了我：那只猫已经回家了。"
+            },
+            "sentTimeText": {
+              "simpleText": "刚刚"
+            },
+            "navigationEndpoint": {
+              "commandMetadata": {
+                "webCommandMetadata": {
+                  "url": "/watch?v=abcdefghijk&lc=comment1"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "url": "https://example.test/story",
+  "expected": "小满推开窗，雪还在下。",
+  "screen": {
+    "state": "done",
+    "text": "小满推开窗，雪还在下。",
+    "page": "test",
+    "cursor": "https://example.test/story",
+    "controls": [],
+    "visible": [],
+    "images": [],
+    "packets": []
+  }
+}

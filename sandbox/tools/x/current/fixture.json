@@ -1,0 +1,43 @@
+{
+  "url": "https://x.com/home",
+  "expected": "窗外开始下雪了。",
+  "screen": {
+    "state": "done",
+    "text": "窗外开始下雪了。",
+    "page": "test",
+    "cursor": "https://x.com/home",
+    "controls": [],
+    "visible": [],
+    "images": [],
+    "packets": [
+      {
+        "url": "https://x.com/i/api/graphql/replay/HomeTimeline",
+        "status": 200,
+        "body": {
+          "data": {
+            "entries": [
+              {
+                "__typename": "Tweet",
+                "legacy": {
+                  "id_str": "101",
+                  "created_at": "Mon Dec 28 00:30:00 +0000 2026",
+                  "full_text": "窗外开始下雪了。"
+                },
+                "core": {
+                  "user_results": {
+                    "result": {
+                      "legacy": {
+                        "name": "青禾",
+                        "screen_name": "qinghe"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

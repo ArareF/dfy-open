@@ -1,0 +1,7 @@
+**
+!pyproject.toml
+!deploy/
+!deploy/voice/
+!deploy/voice/**
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,197 @@
+name: dfy
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "2"}
+
+x-runtime: &runtime
+  <<: *common
+  image: dfy-runtime:local
+  user: "10009:10009"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+
+services:
+  her:
+    <<: *runtime
+    build: {context: .., dockerfile: deploy/Dockerfile, target: runtime}  # 只在这儿打一次，别的服务用同一个镜像
+    command: [python, -m, deploy.her]
+    oom_score_adj: -500
+    volumes:
+      - ../.env:/app/.env:ro
+      - ../data:/app/data
+    ports: ["127.0.0.1:8082:8082", "127.0.0.1:8085:8085", "127.0.0.1:8081:8086"]
+    networks:
+      her_net: {ipv4_address: 172.30.64.2}
+      sandbox_net: {ipv4_address: 172.30.65.3}
+      browser_net: {ipv4_address: 172.30.66.3}
+      coder_net: {ipv4_address: 172.30.67.4}
+      voice_net: {}
+      qq_net: {ipv4_address: 172.30.70.3}
+    depends_on: [sandbox, browser, coder, voice, qq]
+
+  monitor:
+    <<: *runtime
+    command: [python, -m, dfy.monitor]
+    volumes:
+      - ../.env:/app/.env:ro
+      - ../data:/app/data:ro
+    ports: ["127.0.0.1:8083:8083"]
+    networks: [monitor_net]
+
+  sandbox:
+    <<: *runtime
+    command: [python, -m, sandbox, /run/sandbox.env]
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 1.5
+    pids_limit: 512
+    sysctls: {net.ipv6.conf.all.disable_ipv6: "1"}
+    volumes:
+      - ./sandbox.env:/run/sandbox.env:ro
+      - ../data/sandbox:/state
+    networks:
+      sandbox_net: {ipv4_address: 172.30.65.2}
+      coder_net: {ipv4_address: 172.30.67.3}
+
+  browser:
+    <<: *runtime
+    image: dfy-browser:local
+    build: {context: .., dockerfile: deploy/Dockerfile, target: browser}
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 1.0
+    pids_limit: 512
+    volumes: [browser_login:/state]
+    sysctls: {net.ipv6.conf.all.disable_ipv6: "1"}
+    shm_size: 1gb
+    ports: ["127.0.0.1:6081:6080"]
+    networks:
+      browser_net: {ipv4_address: 172.30.66.2}
+    extra_hosts: ["sandbox:172.30.65.2"]
+
+  coder:
+    <<: *runtime
+    image: dfy-coder:local
+    build: {context: .., dockerfile: deploy/Dockerfile, target: coder}
+    command: [python, -m, coder, /run/coder.env]
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 1.0
+    pids_limit: 512
+    sysctls: {net.ipv6.conf.all.disable_ipv6: "1"}
+    environment:
+      CODEX_HOME: /state/login
+      HTTPS_PROXY: http://coder.proxy:8181
+      HTTP_PROXY: http://coder.proxy:8181
+    volumes:
+      - ./coder.env:/run/coder.env:ro
+      - coder_state:/state
+      - coder_login:/state/login
+    shm_size: 1gb
+    networks:
+      coder_net: {ipv4_address: 172.30.67.2}
+    depends_on: [coder_proxy, sandbox]
+
+  coder_proxy:
+    <<: *runtime
+    hostname: coder.proxy
+    command: [python, -m, coder.proxy]
+    networks:
+      coder_net: {ipv4_address: 172.30.67.5, aliases: [coder.proxy]}
+      proxy_net: {}
+
+  voice:
+    <<: *common
+    image: dfy-voice:local
+    build: {context: .., dockerfile: deploy/voice.Dockerfile}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes: [../data/voice-model:/model:ro]
+    networks: [voice_net]
+
+  qq:
+    <<: *common
+    image: dfy-qq:local
+    build:
+      context: .
+      dockerfile: qq.Dockerfile
+    environment:
+      QQ_ACCESS_TOKEN: ${QQ_ACCESS_TOKEN:?在 .env 填入 QQ_ACCESS_TOKEN}
+      QQ_ACCOUNT: ${QQ_ACCOUNT:?在 .env 填入她的 QQ 号}
+      SNOWLUMA_UID: "10004"
+      SNOWLUMA_GID: "10004"
+      DISPLAY: ":1"
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, SETPCAP, KILL, CHOWN, DAC_OVERRIDE, FOWNER, SYS_PTRACE]
+    security_opt: [seccomp:unconfined]
+    hostname: qq-pc
+    dns: [1.1.1.1, 8.8.8.8]
+    sysctls: {net.ipv6.conf.all.disable_ipv6: "1"}
+    volumes:
+      - ../data/qq/data:/app/data
+      - ../data/qq/config:/app/.config
+      - ../data/qq/share:/app/.local/share
+    ports: ["127.0.0.1:6082:6081", "127.0.0.1:5099:5099"]
+    shm_size: 1gb
+    networks:
+      qq_net: {ipv4_address: 172.30.70.2, mac_address: "02:df:79:00:00:01"}
+      qq_egress: {ipv4_address: 172.30.72.2, mac_address: "02:df:79:00:00:02"}
+
+  backup:
+    <<: *runtime
+    profiles: [maintenance]
+    restart: "no"
+    user: "0:0"
+    cap_add: [DAC_READ_SEARCH]
+    command: [python, /app/deploy/backup.py]
+    network_mode: none
+    volumes:
+      - ../data:/source/her:ro
+      - ../data/sandbox:/source/sandbox:ro
+      - coder_state:/source/coder:ro
+      - coder_login:/source/coder/login:ro
+      - ../.env:/source/env/her.env:ro
+      - ./sandbox.env:/source/env/sandbox.env:ro
+      - ./coder.env:/source/env/coder.env:ro
+      - ../data/backups:/backup
+
+networks:
+  her_net:
+    ipam: {config: [{subnet: 172.30.64.0/24}]}
+  sandbox_net:
+    driver_opts: {com.docker.network.bridge.name: hk-sandbox}
+    ipam: {config: [{subnet: 172.30.65.0/24}]}
+  browser_net:
+    driver_opts: {com.docker.network.bridge.name: hk-browser}
+    ipam: {config: [{subnet: 172.30.66.0/24}]}
+  coder_net:
+    internal: true
+    driver_opts: {com.docker.network.bridge.name: hk-coder}
+    ipam: {config: [{subnet: 172.30.67.0/24}]}
+  proxy_net:
+    ipam: {config: [{subnet: 172.30.68.0/24}]}
+  voice_net:
+    internal: true
+    ipam: {config: [{subnet: 172.30.69.0/24}]}
+  qq_net:
+    internal: true
+    driver_opts: {com.docker.network.bridge.name: hk-qq}
+    ipam: {config: [{subnet: 172.30.70.0/24}]}
+  monitor_net:
+    ipam: {config: [{subnet: 172.30.71.0/24}]}
+  qq_egress:
+    driver_opts: {com.docker.network.bridge.name: hk-qq-out}
+    ipam: {config: [{subnet: 172.30.72.0/24}]}
+
+volumes:
+  browser_login:
+  coder_state:
+  coder_login:

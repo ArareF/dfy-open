@@ -1,0 +1,97 @@
+command = ["python", "main.py"]
+smoke = ["python", "try_it.py"]
+
+[actions.open]
+awaited = true
+description = "去一条街看看。"
+required = ["url"]
+slow = false
+sends = false
+usage = "open 接收 Google 网页街景网址（含 /maps/@纬度,经度,数字a,），也接收 https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=纬度,经度。有经纬度时直接用 viewpoint 这种，打开后会等它转成街景。不使用付费接口。拿不到街名、位置或图就说明没做成。"
+[actions.open.parameters]
+url = "街景网址或带 viewpoint 的网址"
+
+[actions.move]
+awaited = true
+description = "往前走，或者转过身。"
+required = ["direction"]
+slow = false
+sends = false
+usage = "move 的 direction 是前进、后退、左转、右转。左转和右转是转身，再前进才走到另一条路。每步都看图。说没走成，多半是那边没有路，或者那张是别人拍的单张照片，换个方向或换个地方。"
+[actions.move.parameters]
+direction = { type = "string", enum = ["前进","后退","左转","右转"] }
+
+[actions.route]
+description = "记下一条要走的路线。"
+required = ["steps"]
+slow = false
+sends = false
+usage = "route 接收 steps，按前进、后退、左转、右转写成数组；用 next 一步一步走，每一步给一张图，失败停在这一步。"
+[actions.route.parameters]
+steps = { type = "array", items = { type = "string", enum = ["前进","后退","左转","右转"] } }
+
+[actions.next]
+awaited = true
+description = "沿着记下的路线走一步。"
+required = []
+slow = false
+sends = false
+usage = "next 只走路线的下一步，走成才往后记。"
+[actions.next.parameters]
+
+[actions.back]
+awaited = true
+description = "回到以前走过的地方。"
+required = ["visit"]
+slow = false
+sends = false
+usage = "back 用 history 返回的 visit 标识，重新去网页街景看，不依赖旧照片；另起一段路，不把两处连成走过的线。"
+[actions.back.parameters]
+visit = "以前去过的地方标识"
+
+[actions.history]
+description = "找走过的街。"
+required = []
+slow = false
+sends = false
+usage = "以前走过的街全在这儿，从前叫 walks 的也是，不用去别的网站或他的电脑上找。history 可填 street 查街名，也可不填；一次只给最近的 50 处，要找更早的就写街名。cursor 有每次来过的标识、时间和记下的字。"
+[actions.history.parameters]
+street = "街名里的一段字"
+
+[actions.look]
+awaited = true
+description = "翻那天走街的照片和字。"
+required = []
+slow = false
+sends = false
+usage = "look 填 visit 看那一次，不填看眼前。图没了会说明，字和路还在。"
+[actions.look.parameters]
+visit = "来过的那一次"
+
+[actions.note]
+description = "在这段路边记句话。"
+required = ["visit","text"]
+slow = false
+sends = false
+usage = "note 给 visit 留下 text 原话。小网站带令牌，只给他和我看。"
+[actions.note.parameters]
+visit = "来过的那一次"
+text = "原样记下的话"
+
+[actions.keep]
+description = "把这张街景留在收藏里。"
+required = ["visit"]
+slow = false
+sends = false
+usage = "keep 的 visit 是要收藏的那一次；照片不再按月清掉。"
+[actions.keep.parameters]
+visit = "来过的那一次"
+
+[actions.clean]
+description = "收掉过了一个月的旧照片。"
+required = []
+slow = false
+sends = false
+usage = "到点自动清理，路、文字和收藏都留着。"
+every = 3600
+[actions.clean.parameters]

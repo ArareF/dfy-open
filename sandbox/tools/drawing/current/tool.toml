@@ -1,0 +1,46 @@
+seconds = 0  # 排着队的，不限时
+command = ["python", "main.py"]
+smoke = ["python", "try_it.py"]
+cancel = ["python", "main.py"]
+recover = true
+
+[actions.draw]
+description = "画一张图"
+required = ["prompt"]
+slow = true
+sends = false
+awaited = true
+usage = "draw(prompt)，只写想画什么；self=true 用我的样子；source 选原文或作品作参考。没说的画风别加。skip_codex=true 这次不等 Codex，直接换后面的几家画。"
+[actions.draw.parameters]
+prompt = "想画什么、什么样"
+source = "参考哪条原文或作品"
+self = {enum = [true, false]}
+skip_codex = {enum = [true, false]}
+size = "宽x高"
+ratio = "宽:高"
+
+[actions.edit]
+description = "接着改一张图"
+required = ["prompt", "source"]
+slow = true
+sends = false
+awaited = true
+usage = "edit(prompt, source)，source 必须是要改的那张原图，不重新画一张。skip_codex=true 这次不等 Codex，直接换后面的几家画。"
+[actions.edit.parameters]
+prompt = "哪里改成什么样"
+source = "要改的原图所在的原文或作品"
+skip_codex = {enum = [true, false]}
+size = "宽x高"
+ratio = "宽:高"
+
+[actions.animate]
+description = "让一张图动起来"
+required = ["prompt", "source"]
+slow = true
+sends = false
+awaited = true
+usage = "animate(prompt, source)，选一张原图，说怎么动；seconds 可写时长。"
+[actions.animate.parameters]
+prompt = "怎么动"
+source = "原图所在的原文或作品"
+seconds = "几秒"

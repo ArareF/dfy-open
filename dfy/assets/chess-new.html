@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开一盘</title>
+<link rel="stylesheet" href="/assets/collection.css">
+<main><header><h1>开一盘</h1></header><p id="error" role="status">正在摆棋盘。</p></main>
+<script src="/assets/collection.js"></script>
+<script>
+const id=history.state?.newGame||[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
+history.replaceState({newGame:id},'',location.href);
+get('/api/chess/new/'+location.pathname.split('/').pop(),{method:'POST',body:JSON.stringify({id})})
+  .then(r=>r.json()).then(game=>location.replace(game.url)).catch(report);
+</script>
+</html>

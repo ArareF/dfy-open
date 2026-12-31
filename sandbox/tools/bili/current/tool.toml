@@ -1,0 +1,169 @@
+command = ["python", "main.py"]
+smoke = ["python", "try_it.py"]
+
+[actions.open]
+awaited = true
+description = "打开看看"
+required = ["url"]
+slow = false
+sends = false
+usage = "结果里的 cursor 只给手看；页面原文和图片给她看。翻一下才看下一屏。"
+[actions.open.parameters]
+url = "完整网址"
+
+[actions.search]
+awaited = true
+description = "找一找"
+required = ["query"]
+slow = false
+sends = false
+usage = ""
+[actions.search.parameters]
+query = "要找什么"
+
+[actions.read]
+awaited = true
+description = "看这一屏"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.read.parameters]
+
+[actions.next]
+awaited = true
+description = "往下翻一屏"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.next.parameters]
+
+[actions.back]
+awaited = true
+description = "退回去"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.back.parameters]
+
+[actions.act]
+awaited = true
+description = "在这一页办事"
+required = ["steps","expect"]
+slow = true
+sends = true
+usage = "点赞与取消、图文评论与删除、回复、关注与取消、弹幕、收藏夹、追番、动态、转发到动态、私信，都在打开目标后用 act 操作眼前控件。不投币不打赏。"
+look = "look"
+[actions.act.parameters]
+steps = "JSON 数组：每步有 operation 和 args。按钮用 cursor 中刚看见的 control 或唯一 label；填字用 text，原话用 $原话；下拉框用 select 和 text；上传用 cursor.uploads 里的 file_input，传的是 source 那件。只用 click/fill/select/upload/press/point/drag/download。"
+source = "要传上去的原文或作品"
+expect = "最后应该出现的网页原文；不确定就留空，不会重发。"
+
+[actions.look]
+description = "看看刚才做成没有"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.look.parameters]
+
+[actions.save]
+description = "收下眼前的图"
+required = ["url"]
+slow = false
+sends = false
+usage = ""
+[actions.save.parameters]
+url = "cursor 里眼前图片的网址"
+
+[actions.shot]
+description = "收下这一屏"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.shot.parameters]
+
+[actions.close]
+description = "关上这一页"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.close.parameters]
+
+[actions.news]
+description = "看有没有新消息"
+required = []
+slow = false
+sends = false
+usage = ""
+every = 600
+[actions.news.parameters]
+
+[actions.notifications]
+awaited = true
+description = "打开刚才的通知"
+required = []
+slow = false
+sends = false
+usage = "看最近的新通知；cursor.targets 里有每一条的原链接，用 open 点进去。"
+[actions.notifications.parameters]
+
+[actions.home]
+awaited = true
+description = "刷首页"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.home.parameters]
+
+[actions.following]
+awaited = true
+description = "看关注动态"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.following.parameters]
+
+[actions.popular]
+awaited = true
+description = "看热门"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.popular.parameters]
+
+[actions.messages]
+awaited = true
+description = "看私信"
+required = []
+slow = false
+sends = false
+usage = ""
+[actions.messages.parameters]
+
+[actions.watch]
+awaited = true
+description = "接着看一段"
+required = []
+slow = true
+sends = false
+usage = ""
+[actions.watch.parameters]
+start = "从第几秒看；不填接着上次"
+
+[actions.listen]
+awaited = true
+description = "听这一段"
+required = []
+slow = true
+sends = false
+usage = ""
+[actions.listen.parameters]
+start = "从第几秒听；不填接着上次"

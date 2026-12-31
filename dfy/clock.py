@@ -1,51 +1,50 @@
-"""时钟。编排核心只通过注入的时钟拿时间，测试里用模拟时钟快进。时间一律是带时区的 UTC。"""
-
-import threading
-from datetime import datetime, timezone
-from typing import Protocol
-
-
-class Clock(Protocol):
-    def now(self) -> datetime: ...
-
-    def wait_until(self, t: datetime, wake: threading.Event) -> None:
-        """等到 t，或者 wake 被置位（来了外部事件）。"""
+"""心脏和各块共用的时钟。"""
+import asyncio
+import heapq
+import itertools
+import time
 
 
-class RealClock:
-    """墙钟。墙钟往回跳（NTP 校时）时停在上一次给出的时间，等它追上来：事件表的时间不许倒流（dfy/events.py），
-    倒流一次主循环就崩，重启了还会接着崩。Discord 的线程也读它，所以加锁。"""
+class Clock:
+    def now(self) -> float:
+        return time.time()
 
-    def __init__(self):
-        self._last = datetime.min.replace(tzinfo=timezone.utc)
-        self._lock = threading.Lock()
+    async def sleep(self, seconds: float):
+        await self.until(self.now() + seconds)
 
-    def now(self) -> datetime:
-        with self._lock:
-            self._last = max(self._last, datetime.now(timezone.utc))
-            return self._last
+    async def until(self, when: float):
+        await asyncio.sleep(max(0, when - self.now()))
 
-    def not_before(self, t: datetime) -> None:
-        """重启时接上事件表最后一条的时间：停机期间墙钟往回跳过，也不会写出比它早的事。"""
-        with self._lock:
-            self._last = max(self._last, t)
-
-    def wait_until(self, t: datetime, wake: threading.Event) -> None:
-        seconds = (t - self.now()).total_seconds()
-        if seconds > 0:
-            wake.wait(seconds)
-        wake.clear()
+    async def wait(self, event: asyncio.Event, when: float):
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(event.wait()), group.create_task(self.until(when))]
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in tasks:
+                task.cancel()
 
 
-class SimClock:
-    def __init__(self, start: datetime):
-        if start.tzinfo is None:
-            raise ValueError("模拟时钟的起点必须带时区")
-        self._now = start.astimezone(timezone.utc)
+class FakeClock(Clock):
+    def __init__(self, now: float):
+        self.time = now
+        self.waiters = []
+        self.order = itertools.count()
 
-    def now(self) -> datetime:
-        return self._now
+    def now(self) -> float:
+        return self.time
 
-    def wait_until(self, t: datetime, wake: threading.Event) -> None:
-        if t > self._now:
-            self._now = t.astimezone(timezone.utc)
+    async def until(self, when: float):
+        if when > self.time:
+            future = asyncio.get_running_loop().create_future()
+            heapq.heappush(self.waiters, (when, next(self.order), future))
+            await future
+
+    async def advance(self, seconds: float):
+        target = self.time + seconds
+        while self.waiters and self.waiters[0][0] <= target:
+            when, _, future = heapq.heappop(self.waiters)
+            self.time = max(self.time, when)
+            if not future.done():
+                future.set_result(None)
+                await asyncio.sleep(0)
+        self.time = target
+        await asyncio.sleep(0)

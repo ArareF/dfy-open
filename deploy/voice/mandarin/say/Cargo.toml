@@ -1,0 +1,13 @@
+# 念中文的程序。读字的 zh_frontend 来自 mili-tts，在 data/中文音色实验/vendor/（不进仓库）。
+# 编服务器用的、连同模型一起备好：data/中文音色实验/重做/build_linux.ps1
+[package]
+name="fuyuka"
+version="0.1.0"
+edition="2021"
+[features]
+dialogue=[]
+[dependencies]
+zh_frontend={path="../../../../data/中文音色实验/vendor/mili/zh_frontend"}
+chibi-tts={git="https://github.com/kevinzhow/chibi_tts_flutter.git",rev="114bf3142e45d5c21ad97385ec8c7d8a7a0c151d"}
+chibi-core={git="https://github.com/kevinzhow/chibi_tts_flutter.git",rev="114bf3142e45d5c21ad97385ec8c7d8a7a0c151d"}
+hound="3.5"

@@ -1,313 +1,238 @@
-"""状态监视器（第 15 节）：只读，只看生命体征，不露她的内心记录。"""
-
+"""监视器：账、时间轴、读不到私事、要令牌。"""
+import asyncio
 import json
 import sqlite3
 import threading
-import urllib.request
-from contextlib import contextmanager
-from datetime import timedelta
+from dataclasses import asdict
+from types import SimpleNamespace
 
+import httpx
 import pytest
 
-from dfy import alive, config
-from dfy import vitals as vitals_module
-from dfy import events as ev
-from dfy.events import EventLog
-from dfy.inbox import Arrival
-from dfy.monitor import Vitals, serve
-from dfy.simworld import local
-
-from .conftest import DAY, AwakeRig, SEEDED
-
+from dfy.clock import FakeClock
+from dfy import config
+from dfy.monitor.feed import Feed, midnight
+from dfy.monitor.read import Reader, charts, timeline
+from dfy.monitor.server import Server, memory, publish
+from dfy.store import Store, dump
+from dfy.things import Arrived, Place, Spoken
+from scripts.monitor_demo import NOW, seed
 
 
-@pytest.fixture
-def lived(tmp_path):
-    """真文件的事件表上过了一上午：他早上发过消息，它读了、回过、之后闲着在等。"""
-    db = tmp_path / "events.db"
-    rig = AwakeRig(local(DAY, "07:00"), db=db, arrivals=[Arrival(local(DAY, "08:10"), "早，今天要加班")])
-    rig.awake.boot()
-    rig.awake.run_until(local(DAY, "10:00"))
-    alive.beat(local(DAY, "10:00"), tmp_path / "body-alive")
-    vitals = Vitals(db, tmp_path / "body-alive", tmp_path)
-    yield rig, vitals
-    vitals.close()
-    rig.log.close()
+def test_账和时间轴(tmp_path):
+    store, _, _ = seed(tmp_path)
+    store.record_call({"at": NOW - 86400, "cost": 1, "purpose": "手", "model": "gemini", "provider": "google", "ok": False})
+    store.close()
+    reader = Reader(tmp_path / "dfy.sqlite3")
+    data = reader.snapshot(NOW)
+    assert round(data["bill"]["today"], 3) == .33 and round(data["bill"]["total"], 3) == 4.21
+    assert data["issues"] == ["QQ 掉线了，要扫码", "gemini 刚才没叫通。"]
+    start = midnight(NOW)
+    assert [(round((s["end"] - s["start"]) / 3600), s["doing"]) for s in data["timeline"]] == [
+        (7, "睡着了"), (2, "在聊天"), (2, "在逛逛"), (3, "在做东西"), (2, "歇着"), (0, "在做东西")]
+    assert len(data["days"]) == 7 and len(data["charts"]) <= 144
+    assert sum(row["messages"]["him"] for row in data["charts"]) == data["state"]["messages"]["him"] == 29
+    assert round(sum(sum(row["providers"].values()) for row in data["hourly"]), 3) == .33
+    yesterday = reader.snapshot(NOW, start - 86400)
+    assert yesterday["selected"] == start - 86400 and len(yesterday["charts"]) == 144
+    assert round(sum(sum(row["providers"].values()) for row in yesterday["hourly"]), 3) == 1.48
+    assert len(json.dumps(data).encode()) < 40000
+    gap = timeline([{"at": start + 60, "kind": "歇着"}, {"at": start + 600, "kind": "歇着"}], start, start + 660)
+    assert [s["doing"] for s in gap] == ["没有记录", "歇着", "没有记录", "歇着"]
+    missing = charts([{"at": start + 60, "levels": {}, "messages": {"him": 1, "her": 0}},
+                      {"at": start + 3600, "levels": {}, "messages": {"him": 20, "her": 10}}], start)
+    assert missing[-1]["messages"] is None
+    assert reader.snapshot(NOW + 600)["issues"][0] == "她停住了，没有新的记录。"
+    reader.close()
 
 
-@contextmanager
-def served(vitals, clock):
-    """在本机的临时端口上起监视器，交回它的地址；用完关掉。"""
-    server = serve(vitals, clock, "127.0.0.1", 0)
+def test_消息只计当面和私聊重采不重复跨天归零(tmp_path):
+    store, clock = Store(tmp_path / "dfy.sqlite3"), FakeClock(NOW)
+    feed = Feed(store, clock, SimpleNamespace(keys={"QQ_USER_ID":"him", "DISCORD_USER_ID":"him"}), lambda: {})
+    rooms = {}
+    for name, kind, software in (("face", "当面", ""), ("qq", "私聊", "QQ"), ("discord", "私聊", "Discord"),
+                                 ("group", "群", "QQ"), ("screen", "当面", ""), ("someone", "私聊", "QQ")):
+        place = Place("face" if name == "screen" else name, software, kind, "")
+        rooms[name] = {"place":asdict(place), "peer":"other" if name == "someone" else "him"}
+        for who in ("小林", "我") if name != "screen" else ("",):
+            item = Arrived(name + who, name + who, place, who, NOW, NOW, "不要送到网页的原文")
+            store.add(item)
+            store.add(item)
+    store.put("chat_rooms", rooms)
+    for source in ("delete:1", "friend_recall:2:3", "notify:4:5", "reaction:6:7:8"):
+        store.add(Arrived(source, source, Place("qq", "QQ", "私聊", ""), "小林", NOW, NOW, "一条通知"))
+    store.spoken(Spoken("当面说了一句", NOW, NOW))
+    assert feed.sample()["messages"] == {"him": 3, "her": 4}
+    assert feed.sample()["messages"] == {"him": 3, "her": 4}
+    raw = store.db.execute("SELECT raw FROM monitor").fetchone()[0]
+    assert "原文" not in raw and "当面说了一句" not in raw
+    clock.time = midnight(NOW) + 86400
+    assert feed.sample()["messages"] == {"him": 0, "her": 0}
+    store.close()
+
+
+def test_没令牌进不去也读不到她的私事(tmp_path):
+    store, clock, _ = seed(tmp_path)
+    store.close()
+    reader = Reader(tmp_path / "dfy.sqlite3")
+    for table in ("messages", "arrivals", "state", "speech", "sessions", "outbox"):
+        with pytest.raises(sqlite3.DatabaseError):
+            reader.db.execute(f"SELECT * FROM {table}")
+    with pytest.raises(sqlite3.DatabaseError):
+        reader.db.execute("DELETE FROM monitor")
+    reader.close()
+    (tmp_path / "a.zip").write_bytes(b"new")
+    for version in ("1", "2"):
+        publish(tmp_path / "client", "desktop", version, tmp_path / "a.zip")
+    server = Server(("127.0.0.1", 0), tmp_path, "对的", clock, lambda: 1,
+                    lambda: {"memory_free": 100, "memory_total": 200})
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
-    finally:
-        server.shutdown()
-        server.server_close()
+    with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}", trust_env=False) as web:
+        assert web.get("/api/status").status_code == 401
+        assert web.get("/api/status", headers={"Cookie": "monitor=9999999999.x"}).status_code == 401
+        assert web.post("/login", data={"token": "错的"}).status_code == 401
+        assert web.post("/login", data={"token": "对的"}).status_code == 303
+        assert web.get("/api/status").json()["host"]["cpu"] == 1
+        assert web.get("/api/status").json()["host"]["memory_free"] == 100
+        assert web.get("/api/bill", params={"day": midnight(NOW)}).json()["details"]
+        assert web.get("/api/status", params={"day": midnight(NOW) - 86400}).json()["selected"] == midnight(NOW) - 86400
+        assert web.get("/api/status", params={"day": "nan"}).status_code == 400
+        assert web.get("/client/latest.json?kind=desktop").json() == {"version": "2", "file": "desktop-2.zip"}
+        assert web.get("/client/desktop-2.zip").content == b"new"
+        assert [web.get(u).status_code for u in ("/client/desktop-1.zip", "/client/%2e%2e/dfy.sqlite3")] == [404, 404]
+    server.shutdown()
 
 
-def test_vitals_show_what_it_is_doing_without_its_thoughts(lived):
-    rig, vitals = lived
-    r = vitals.report(local(DAY, "10:00"))
-    assert r["archive"] and r["alive"]["ok"]
-    # 客户端双方都在。回完后可以继续陪着他，同时身体可以歇着。
-    assert r["activity"]["label"] == "面对面" and r["tick"] is None and r["session"]["state"] in ("resting", "awake")
-    # 画成屋里哪种样子也在这一份里（页面、手机端的摘要页都读它，自己不留表），和客户端屋里的同一份
-    assert r["activity"]["scene"] in ("rest", "idle")
-    assert r["boot"]["at"] == "07:00" and r["waiting"]["unread"] == 0
-    assert r["spend"]["today"] > 0 and r["spend"]["energy"] is not None and "blown" not in r["spend"]  # 没有按天的上限
-    text = json.dumps(r, ensure_ascii=False)
-    # 内心记录不上页面：对话、它想的都不出现
-    for secret in ("早，今天要加班", "嗯，我在", "回他一句", "没什么事"):
-        assert secret not in text
+def test_日账跨清理保留合计和交叉明细(tmp_path):
+    store = Store(tmp_path / "dfy.sqlite3")
+    at = NOW - config.CALLS_SECONDS
+    usage = {"at": at - 60, "provider": "google", "model": "gemini", "purpose": "看图",
+             "read": 10, "written": 2, "cost": .1, "ok": True}
+    # 旧账的公司别名也要合并；清理到一天中间时，剩下的明细不能漏算或重复算。
+    with store.db:
+        store.db.execute("INSERT INTO calls VALUES (?)", (dump(usage),))
+    store.record_call(usage | {"at": at + 60, "provider": "generativelanguage.googleapis.com", "ok": False})
+    store.record_call(usage | {"at": at, "provider": "draw_gemini", "model": "draw_gemini", "purpose": "draw_gemini", "ok": False})
+    reader = Reader(tmp_path / "dfy.sqlite3")
+    before = reader.bill(NOW, midnight(at))
+    assert before["providers"] == [{"name": "Google", "cost": .3}]
+    assert len(before["details"]) == 2
+    assert "Google · 画画" in before["failing"]
+    assert before["details"][0] == {"provider": "Google", "model": "gemini", "purpose": "看图",
+                                    "calls": 2, "failed": 1, "read": 20, "written": 4, "cost": .2}
+    for now in (NOW, NOW, NOW + 120):
+        store.clean(now)
+        after = reader.bill(now, midnight(at))
+        assert after["total"] == pytest.approx(before["total"])
+        assert after["details"] == before["details"]
+        assert store.spent(0) == pytest.approx(.3)
+    assert not store.calls()
+    assert store.db.execute("SELECT COUNT(*) FROM call_days").fetchone()[0] == 2
+    assert after["details"][1]["model"] == ""
+    reader.close()
+    store.close()
 
 
-def test_vitals_follow_new_events_and_flag_a_stale_signal(lived):
-    rig, vitals = lived
-    vitals.report(local(DAY, "10:00"))
-    rig.awake.run_until(local(DAY, "10:30"))
-    r = vitals.report(local(DAY, "10:30"))
-    assert r["session"]["turns"] == len(rig.events(ev.TURN))
-    # 存活信号很久没刷新：照实标出来
-    r = vitals.report(local(DAY, "10:00") + config.ALIVE_STALE + timedelta(minutes=1))
-    assert not r["alive"]["ok"] and r["alive"]["ago"]
-
-
-def test_monitor_cannot_write_the_archive(lived):
-    rig, _ = lived
-    log = EventLog(rig.log._db.execute("PRAGMA database_list").fetchone()[2], readonly=True)
-    with pytest.raises(sqlite3.OperationalError):
-        log.append(local(DAY, "10:00"), ev.ERROR, {"fact": "不该写进去"})
-    log.close()
-
-
-def test_before_the_body_ever_ran(tmp_path):
-    vitals = Vitals(tmp_path / "events.db", tmp_path / "body-alive", tmp_path)
-    r = vitals.report(local(DAY, "10:00"))
-    assert r["archive"] is False and r["alive"] == {"ok": False, "last": None, "ago": None}
-    assert vitals.history(DAY.date(), 3, local(DAY, "10:00")) == {"first": None, "days": []}
-    assert not (tmp_path / "events.db").exists()  # 只读：不替身体建档案
-
-
-def test_archive_created_but_still_empty(tmp_path):
-    """身体刚建好表、boot 还没落盘的那一瞬：时间轴是空的，不报错。"""
-    EventLog(tmp_path / "events.db").close()
-    vitals = Vitals(tmp_path / "events.db", tmp_path / "body-alive", tmp_path)
-    now = local(DAY, "10:00")
-    assert vitals.history(DAY.date(), 3, now) == {"first": None, "days": []}
-    assert vitals.report(now)["archive"]
-    vitals.close()
-
-
-def test_page_and_api_are_served(lived):
-    rig, vitals = lived
-    with served(vitals, rig.clock) as base:
-        page = urllib.request.urlopen(base + "/").read().decode("utf-8")
-        assert "生命体征" in page
-        assert "googleapis" not in page and "https://" not in page.split("<script>")[0]  # 不连外站
-        data = json.loads(urllib.request.urlopen(base + "/api/vitals").read())
-        assert data["activity"]["label"] == "面对面"
-        with pytest.raises(urllib.error.HTTPError):
-            urllib.request.urlopen(base + "/nope")
-
-
-def test_pet_frames_are_served_and_nothing_else(lived):
-    rig, vitals = lived
-    with served(vitals, rig.clock) as base:
-        got = urllib.request.urlopen(base + "/pet/rest_day.webp")
-        assert got.headers["Content-Type"] == "image/webp" and got.read()[:4] == b"RIFF"
-        font = urllib.request.urlopen(base + "/pet/rounded_heavy.woff")  # 首屏的圆体字也从这里给
-        assert font.headers["Content-Type"] == "font/woff" and font.read()[:4] == b"wOFF"
-        for bad in ("/pet/nope.webp", "/pet/nope.woff", "/pet/../monitor.py", "/pet/..%2Fmonitor.html", "/pet/"):
-            with pytest.raises(urllib.error.HTTPError):
-                urllib.request.urlopen(base + bad)
-
-
-def test_client_releases_are_served_as_files_and_nothing_else(lived, tmp_path):
-    """桌宠客户端检查更新：发布目录里直接放着的文件原样给，路径穿越、点开头的、子目录里的都不给。"""
-    rig, vitals = lived
-    releases = tmp_path / "releases"
-    (releases / "sub").mkdir(parents=True)
-    (releases / "latest.json").write_text('{"version": "20261108-abc1234"}', encoding="utf-8")
-    (releases / "setup.exe").write_bytes(b"MZ" + bytes(range(256)) * 10)
-    (releases / ".hidden").write_text("x", encoding="utf-8")
-    (releases / "sub" / "inner.txt").write_text("x", encoding="utf-8")
-    (tmp_path / "secret.txt").write_text("x", encoding="utf-8")
-    server = serve(vitals, rig.clock, "127.0.0.1", 0, releases)
+def test_时间轴翻到仍有记录的最早一天(tmp_path):
+    store, clock, feed = seed(tmp_path)
+    clock.time = midnight(NOW) - 20 * 86400
+    feed.sample()
+    reader = Reader(tmp_path / "dfy.sqlite3")
+    old = reader.snapshot(NOW, clock.time)
+    assert old["earliest"] == old["selected"] == clock.time
+    assert old["timeline"][0]["doing"] != "没有记录"
+    assert old["days"][-1]["start"] == clock.time
+    assert old["delta"] == reader.snapshot(NOW)["delta"]
+    clock.time = NOW
+    server = Server(("127.0.0.1", 0), tmp_path, "test", clock, lambda: 1, lambda: {})
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_address[1]}{config.CLIENT_RELEASE_ROUTE}"
-    try:
-        with urllib.request.urlopen(base + "latest.json") as r:
-            assert json.loads(r.read())["version"] == "20261108-abc1234"
-            assert r.headers["Cache-Control"] == "no-store"
-        with urllib.request.urlopen(base + "setup.exe") as r:
-            assert r.read() == (releases / "setup.exe").read_bytes()
-            assert r.headers["Content-Length"] == str(2 + 2560)
-        for bad in ("", "nope.exe", ".hidden", "sub/inner.txt", "../secret.txt", "%2e%2e/secret.txt", "sub"):
-            with pytest.raises(urllib.error.HTTPError) as e:
-                urllib.request.urlopen(base + bad)
-            assert e.value.code == 404, bad
-    finally:
-        server.shutdown()
-        server.server_close()
+    with httpx.Client(base_url=f"http://127.0.0.1:{server.server_port}", trust_env=False) as web:
+        web.post("/login", data={"token": "test"})
+        assert web.get("/api/status", params={"day": old["earliest"]}).json()["selected"] == old["earliest"]
+        assert web.get("/api/status", params={"day": old["earliest"] - 86400}).status_code == 400
+    server.shutdown()
+    reader.close()
+    store.close()
 
 
-def test_studio_site_entry_only_when_deployed_with_an_address(lived, monkeypatch):
-    rig, vitals = lived
-    now = local(DAY, "10:00")
-    monkeypatch.delenv("DFY_STUDIO_SITE_URL", raising=False)
-    assert vitals.report(now)["studio_site"] is None
-    monkeypatch.setenv("DFY_STUDIO_SITE_URL", "javascript:alert(1)")  # 只认 http(s)
-    assert vitals.report(now)["studio_site"] is None
-    monkeypatch.setenv("DFY_STUDIO_SITE_URL", " https://box.ts.net:8443/ ")
-    assert vitals.report(now)["studio_site"] == "https://box.ts.net:8443/"
+def test_余额每种货币和失败时间都保留(tmp_path):
+    async def scenario():
+        store, clock = Store(tmp_path / "dfy.sqlite3"), FakeClock(NOW)
+        def respond(request):
+            if clock.now() == NOW + config.BALANCE_SECONDS:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"balance_infos": [{"total_balance": "2", "currency": "USD"},
+                                                               {"total_balance": "0", "currency": "CNY"}],
+                                             "data": {"total_credits": 10, "total_usage": 3}})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            feed = Feed(store, clock, SimpleNamespace(http=http, keys={"DEEPSEEK_API_KEY": "test", "OPENROUTER_API_KEY": "test"}), lambda: {})
+            task = asyncio.create_task(feed.run())
+            await asyncio.sleep(0)
+            assert feed.balances["DeepSeek"]["amounts"] == [[2, "USD"], [0, "CNY"]]
+            await clock.advance(config.BALANCE_SECONDS)
+            await asyncio.sleep(0)
+            balance = feed.sample()["balances"]["DeepSeek"]
+            assert balance == {"amounts": [[2, "USD"], [0, "CNY"]], "at": NOW,
+                               "checked": clock.now(), "error": "HTTP 503"}
+            await clock.advance(config.BALANCE_SECONDS)
+            await asyncio.sleep(0)
+            assert feed.balances["DeepSeek"]["error"] == ""
+            assert feed.balances["DeepSeek"]["at"] == clock.now()
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        store.close()
+    asyncio.run(scenario())
 
 
-def test_today_timeline_has_times_and_kinds_only(lived):
-    rig, vitals = lived
-    t = vitals.report(local(DAY, "10:00"))["today"]
-    assert t["now"] == 600
-    kinds = [s["kind"] for s in t["segments"]]
-    assert kinds[0] == "sleep" and "chat" in kinds
-    assert kinds[-1] == "face" and t["segments"][-1]["label"] == "面对面"
-    # 相邻两段不会是同一种
-    assert all(a["label"] != b["label"] for a, b in zip(t["segments"], t["segments"][1:]))
-    assert t["segments"][-1]["to"] == 600
-    assert t["in"] == [490.0] and t["out"] and len(t["ticks"]) == len(rig.events(ev.TURN))
-    assert sum(t["spend_by_hour"]) == pytest.approx(rig.awake.state.spent_today, abs=1e-3)
-    assert t["date"] == "2026-10-24" and sum(t["triggers"].values()) == len(t["ticks"])
+def test_启动记录区分正常停止和异常退出(tmp_path):
+    async def scenario():
+        store, clock = Store(tmp_path / "dfy.sqlite3"), FakeClock(NOW)
+        def start():
+            return Feed(store, clock, SimpleNamespace(keys={}), lambda: {})
+        first = start()
+        assert first.sample()["runtime"]["unexpected"] is None
+        async with first:
+            pass
+        clock.time += 60
+        second = start()
+        assert second.runtime["unexpected"] is False and second.runtime["started"] == clock.now()
+        with pytest.raises(RuntimeError):
+            async with second:
+                raise RuntimeError("停住了")
+        third = start()
+        assert third.runtime["unexpected"] is True
+        with pytest.raises(asyncio.CancelledError):
+            async with third:
+                raise asyncio.CancelledError
+        assert start().runtime["unexpected"] is False
+        store.close()
+    asyncio.run(scenario())
 
 
-def test_timeline_of_other_days_splits_at_midnight(tmp_path):
-    db = tmp_path / "events.db"
-    log = EventLog(db)
-    log.append(local(DAY, "22:00"), ev.BOOT, {})
-    log.append(local(DAY, "22:00"), ev.TICK, {"trigger": "boot"}, tick=1)
-    log.append(local(DAY, "22:30"), ev.ERROR, {"where": "mind", "fact": "想事情的时候脑子卡了一下"})
-    log.append(local(DAY, "23:00"), ev.ACTION_START, {"action": "sleep"})
-    log.append(local(DAY, "07:00", 1), ev.ACTION_END, {"action": "sleep"})
-    log.append(local(DAY, "07:00", 1), ev.TICK, {"trigger": "scheduled"}, tick=2)
-    log.append(local(DAY, "07:05", 1), ev.ACTION_START, {"action": "sleep"})  # 又睡了，到现在还没醒
-    log.close()
-    vitals = Vitals(db, tmp_path / "body-alive", tmp_path)
-    now = local(DAY, "08:00", 1)
-    # to 晚于今天也只给到今天；不早于档案里第一天
-    h = vitals.history(local(DAY, "00:00", 5).date(), 30, now)
-    assert h["first"] == "2026-10-24" and [d["date"] for d in h["days"]] == ["2026-10-24", "2026-10-25"]
-    before, today = h["days"]
-    assert before["now"] is None and today["now"] == 480
-    # 跨过零点的睡觉切成两天各一段；醒着、手上没事的那几分钟是淡淡的"没在干什么"
-    assert [(s["from"], s["to"], s["kind"]) for s in before["segments"]] == [(1320, 1380, "none"),
-                                                                            (1380, 1440, "sleep")]
-    assert [(s["from"], s["to"], s["kind"]) for s in today["segments"]] == [(0, 420, "sleep"), (420, 425, "none"),
-                                                                           (425, 480, "sleep")]
-    assert before["triggers"] == {"boot": 1} and today["triggers"] == {"scheduled": 1}
-    assert before["errors"] == [{"at": 1350, "where": "mind", "fact": "想事情的时候脑子卡了一下"}]
-    assert not today["errors"]
-    assert vitals.report(now)["today"] == today
-    # 往前翻只给要的那几天
-    assert [d["date"] for d in vitals.history(DAY.date(), 1, now)["days"]] == ["2026-10-24"]
-    vitals.close()
+def test_手发消息失败离开队列后仍显示原因(tmp_path):
+    from dfy.fake import KEYS, Fake
+    from dfy.world import World
+    from dfy.hands.work import Outcome
+
+    async def scenario():
+        fake, clock = Fake(lambda _: None), FakeClock(NOW)
+        world = World(tmp_path, KEYS | {"HIS_NAME": "小林"}, clock, fake.transport, lambda *_: None)
+        async def refused(call, args):
+            return Outcome("QQ 连接已断开。", "failed")
+        from dataclasses import replace
+        world.hands.register(replace(world.hands.tools["chat_file"], run=refused))
+        job = world.hands.queue.add("image", {"want": "发图", "text": ""}, "chat_file", {})
+        await world.hands.queue.execute(job)
+        assert not world.hands.queue.jobs
+        assert any("QQ 连接已断开。" in text for _, text in world.monitor.sample()["troubles"])
+        await world.models.close()
+        await world.chat.media.close()
+        world.store.close()
+    asyncio.run(scenario())
 
 
-def test_idle_between_activities_is_drawn_but_downtime_is_not(tmp_path):
-    """一轮没调工具、等下一件事：醒着，画成"没在干什么"；好好关机、突然断了的时段都空着；聊天照样填进去。"""
-    db = tmp_path / "events.db"
-    log = EventLog(db)
-    log.append(local(DAY, "09:00"), ev.BOOT, {})
-    log.append(local(DAY, "09:00"), ev.ACTION_START, {"action": "web_search", "label": "搜网上"})
-    log.append(local(DAY, "09:05"), ev.ACTION_END, {"action": "web_search"})
-    log.append(local(DAY, "09:30"), ev.MESSAGE_IN, {"text": "在吗"})
-    log.append(local(DAY, "09:31"), ev.MESSAGE_OUT, {"text": "在"})
-    log.append(local(DAY, "10:00"), ev.SHUTDOWN, {})
-    log.append(local(DAY, "10:10"), ev.BOOT, {})
-    log.append(local(DAY, "10:20"), ev.TURN, {})  # 之后突然断了，没有 shutdown
-    log.append(local(DAY, "11:00"), ev.BOOT, {})
-    log.append(local(DAY, "11:00"), ev.ACTION_START, {"action": "wait", "label": "发呆"})
-    log.close()
-    vitals = Vitals(db, tmp_path / "body-alive", tmp_path)
-    t = vitals.report(local(DAY, "11:30"))["today"]
-    assert [(s["from"], s["to"], s["label"]) for s in t["segments"]] == [
-        (540, 545, "搜网上"), (545, 570, "没在干什么"), (570, 573, "和他聊"), (573, 600, "没在干什么"),
-        (610, 620, "没在干什么"), (660, 690, "发呆")]
-    vitals.close()
-
-
-def test_days_endpoint(lived):
-    rig, vitals = lived
-    with served(vitals, rig.clock) as root:
-        base = root + "/api/days"
-        data = json.loads(urllib.request.urlopen(base + "?to=2026-10-24&n=3").read())
-        # 档案从测试环境的客户端连上那天算起（conftest 的 SEEDED，开机前很早就连着了）
-        assert data["first"] == SEEDED.date().isoformat() and [d["date"] for d in data["days"]] == ["2026-10-22", "2026-10-23", "2026-10-24"]
-        for bad in ("", "?to=yesterday", "?to=2026-10-24&n=x"):
-            with pytest.raises(urllib.error.HTTPError) as e:
-                urllib.request.urlopen(base + bad)
-            assert e.value.code == 400
-
-
-def test_vitals_falls_back_to_immutable_when_wal_unavailable_on_ro(lived, monkeypatch):
-    """数据目录只读挂载（:ro）且身体正常停机删掉 -wal/-shm 时，sync 自动退到 immutable=1 只读兜底。"""
-    rig, vitals = lived
-    vitals.close()
-    # 先把身体关掉、模拟 -wal 不存在且普通 mode=ro 报 OperationalError（只读目录建不了 -shm）
-    rig.log.close()
-    real_log = vitals_module.EventLog
-    calls = []
-
-    def fake_log(path, readonly=False, *, immutable=False):
-        calls.append((readonly, immutable))
-        if readonly and not immutable:
-            raise sqlite3.OperationalError("unable to open database file")
-        return real_log(path, readonly=readonly, immutable=immutable)
-
-    monkeypatch.setattr(vitals_module, "EventLog", fake_log)
-    now = local(DAY, "10:00")
-    assert vitals.report(now)["archive"] is True
-    assert any(ro and imm for ro, imm in calls)
-    assert vitals._log is None  # 兜底连接用完即关，等身体重启后切回 mode=ro
-
-
-def test_qq_status_is_reported_and_flags_offline_or_stale(lived, tmp_path):
-    """监视器只读 data/qq-status.json：没接 QQ 时为 None；在线、掉登录态、断线、过期和坏文件各自照实报。"""
-    _, vitals = lived
-    now = local(DAY, "10:00")
-    assert vitals.report(now)["qq"] is None
-    status_file = tmp_path / config.QQ_STATUS_PATH.name
-
-    status_file.write_text(json.dumps({
-        "updated": now.isoformat(), "connected": True, "online": True,
-        "app_name": "LLBot", "app_version": "5.1.0", "error": "",
-    }), encoding="utf-8")
-    q = vitals.report(now)["qq"]
-    assert q["ok"] and q["connected"] and q["online"] and not q["stale"] and q["backend"] == "LLBot 5.1.0"
-
-    # 账号不在线（如被强制更新踢下线）
-    status_file.write_text(json.dumps({
-        "updated": now.isoformat(), "connected": True, "online": False,
-        "app_name": "SnowLuma", "app_version": "2.4.0", "error": "",
-    }), encoding="utf-8")
-    q = vitals.report(now)["qq"]
-    assert not q["ok"] and q["connected"] and q["online"] is False
-
-    # 超过 QQ_STATUS_STALE 未刷新
-    q = vitals.report(now + config.QQ_STATUS_STALE + timedelta(minutes=1))["qq"]
-    assert not q["ok"] and q["stale"]
-
-    # 坏 JSON 不拖垮监视器
-    status_file.write_text("{broken", encoding="utf-8")
-    q = vitals.report(now)["qq"]
-    assert not q["ok"] and q["error"]
-
-    # JSON 可读，缺时区的时间也不能拿来和监视器的时钟相减。
-    status_file.write_text(json.dumps({"updated": now.replace(tzinfo=None).isoformat(), "connected": True}),
-                           encoding="utf-8")
-    q = vitals.report(now)["qq"]
-    assert not q["ok"] and q["stale"] and q["error"]
-
-    status_file.write_text(json.dumps({"updated": now.isoformat(), "connected": True, "online": True,
-                                      "online_at": (now - config.QQ_STATUS_STALE - timedelta(minutes=1)).isoformat()}),
-                           encoding="utf-8")
-    q = vitals.report(now)["qq"]
-    assert not q["ok"] and q["connected"] and q["online"] is None and q["login_stale"] and not q["stale"]
+def test_机器内存取可用而不是空闲(monkeypatch):
+    from pathlib import Path
+    monkeypatch.setattr(Path, "read_text", lambda self: "MemTotal: 8192 kB\nMemFree: 128 kB\nMemAvailable: 2048 kB\n")
+    assert memory() == {"memory_free": 2048 * 1024, "memory_total": 8192 * 1024}

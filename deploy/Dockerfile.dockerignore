@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!dfy/
+!dfy/**
+!sandbox/
+!sandbox/**
+!coder/
+!coder/**
+!deploy/
+!deploy/backup.py
+!deploy/browser.sh
+**/__pycache__/
+**/*.pyc

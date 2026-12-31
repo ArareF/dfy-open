@@ -1,0 +1,56 @@
+{
+  "url": "https://search.bilibili.com/all?keyword=雪",
+  "expected": "小巷里的雪",
+  "screen": {
+    "state": "done",
+    "text": "小巷里的雪",
+    "page": "test",
+    "cursor": "https://search.bilibili.com/all?keyword=雪",
+    "controls": [],
+    "visible": [],
+    "images": [],
+    "packets": [
+      {
+        "url": "https://api.bilibili.com/x/web-interface/wbi/search/type",
+        "status": 200,
+        "body": {
+          "code": 0,
+          "data": {
+            "result": [
+              {
+                "type": "video",
+                "bvid": "BV1example001",
+                "title": "小巷里的<em class=\"keyword\">雪</em>",
+                "author": "阿岚",
+                "duration": "1:23"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "notification": {
+    "url": "https://api.bilibili.com/x/msgfeed/reply",
+    "status": 200,
+    "body": {
+      "code": 0,
+      "data": {
+        "items": [
+          {
+            "id": 201,
+            "user": {
+              "nickname": "阿岚"
+            },
+            "reply_time": 1798416000,
+            "item": {
+              "source_content": "明天一起去吧。",
+              "target_reply_content": "这里真好看。",
+              "uri": "https://www.bilibili.com/video/BV1example001/#reply88"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

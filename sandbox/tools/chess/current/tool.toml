@@ -1,0 +1,47 @@
+command = ["python", "main.py"]
+smoke = ["python", "try_it.py"]
+
+[actions.new]
+awaited = true
+description = "开一盘棋。"
+required = ["kind","name","mode","color"]
+slow = false
+sends = false
+usage = "先用 list 看棋种。new 的 kind 用棋种标识，name 起个名字，mode 是自己或一起，color 是开局方的黑或白。actor 默认我，他开的由程序起名；返回的 mine 始终是我的颜色。开局返回棋局和版本，只给手记着。"
+[actions.new.parameters]
+kind = "棋种标识"
+name = "这盘棋叫什么"
+mode = { type = "string", enum = ["自己","一起"] }
+color = { type = "string", enum = ["黑","白"] }
+actor = { type = "string", enum = ["我","他"] }
+
+[actions.list]
+description = "看看存着的棋局和会下的棋。"
+required = []
+slow = false
+sends = false
+usage = "list 列出棋局与棋种，编号在 cursor，名字给她看。"
+[actions.list.parameters]
+
+[actions.open]
+awaited = true
+description = "接着看一盘棋。"
+required = ["game"]
+slow = false
+sends = false
+usage = "open 的 game 用 list 返回的棋局标识；打开会重新专注五分钟。"
+[actions.open.parameters]
+game = "棋局标识"
+
+[actions.move]
+awaited = true
+description = "在棋盘上落一子。"
+required = ["game","revision","row","column"]
+slow = false
+sends = false
+usage = "move 用刚看过的 game、revision，row 和 column 从 1 数。程序判断能不能下；自己玩时两边都由我下。"
+[actions.move.parameters]
+game = "棋局标识"
+revision = { type = "integer", description = "刚看过的棋盘版本" }
+row = { type = "integer", description = "第几行" }
+column = { type = "integer", description = "第几列" }

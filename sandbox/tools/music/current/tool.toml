@@ -1,0 +1,29 @@
+seconds = 0  # 排着队的，不限时
+command = ["python", "main.py"]
+smoke = ["python", "try_it.py"]
+cancel = ["python", "main.py"]
+recover = true
+
+[actions.compose]
+description = "写歌或纯音乐"
+required = ["prompt"]
+slow = true
+sends = false
+awaited = true
+usage = "compose(prompt)，有歌词放 lyrics，没有就是纯音乐；source 可选参考图。只能重写，不能接着改曲子。"
+[actions.compose.parameters]
+prompt = "想写什么、什么感觉"
+lyrics = "已经写好的歌词"
+seconds = "几秒"
+source = "参考图所在的原文或作品"
+
+[actions.sound]
+description = "做音效或环境声"
+required = ["prompt"]
+slow = true
+sends = false
+awaited = true
+usage = "sound(prompt)，说想听见什么；seconds 可写时长。"
+[actions.sound.parameters]
+prompt = "什么声音、什么样"
+seconds = "几秒"

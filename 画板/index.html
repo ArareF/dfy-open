@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>画板</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="brand"><span class="brand-mark">✳</span> 画板</div><nav id="crumbs"></nav><div id="boards" hidden></div></header>
+<aside id="palette"><div class="section-label">模块</div><div id="kinds"></div><button id="add-kind" class="add-kind" title="添加种类">＋</button></aside>
+<main id="canvas" tabindex="0"><div id="world"><div id="frames"></div><svg id="lines"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker></defs><g id="paths"></g><path id="wire"/></svg><div id="cards"></div></div><div id="empty">双击空白处，放第一个模块</div><div id="selection-box"></div></main><button id="fit" title="看全">⌗</button>
+<aside id="inspector" hidden><div class="inspector-head"><span id="inspector-title">模块</span><button id="close-inspector">×</button></div><div id="link-pane"><label>条件<input id="link-text"></label><div class="field">颜色<div id="link-colors" class="colors"></div></div></div><div id="node-pane"><div id="fields"></div><label>名字<input id="name"></label><label>说明<textarea id="text" rows="3"></textarea></label><label>细节<textarea id="note" rows="12"></textarea></label><div class="pair"><label>种类<select id="kind"></select></label><label>状态<select id="status"><option>没定</option><option>定了</option><option>在做</option><option>做好</option></select></label></div><button id="enter">进去</button></div></aside>
+<div id="menu" class="popup" hidden></div><div id="kind-dialog" class="popup" hidden><div class="popup-title">新种类</div><input id="kind-name" placeholder="名字"><div id="colors" class="colors"></div><button id="create-kind">添加</button></div>
+<script src="alive.js"></script><script src="board.js"></script></body></html>
