@@ -432,3 +432,24 @@ def test_没写要发的字就发不出去(tmp_path):
         assert not rig.ran
         await rig.hands.close()
     run(scenario)
+
+
+def test_非外发工具待核对不永久挂在清单且启动时清理历史遗留(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        rig.hands.register(Tool("browse", "看网页", {}, lambda call, args: asyncio.sleep(0, Outcome("超时了", "uncertain"))))
+        rig.hands.register(Tool("post", "发出去", {}, lambda call, args: asyncio.sleep(0, Outcome("发出去没", "uncertain")), sends=True))
+        legacy = {"id": "old-browse", "want": "旧超时", "text": "", "tool": "browse", "args": {},
+                  "state": "uncertain", "result": "超时", "front": 0, "at": 1.0, "origins": ()}
+        rig.hands.ledger.put("job", legacy, True)
+        await rig.hands.start()
+        assert "old-browse" not in rig.hands.queue.jobs
+        assert not rig.hands.ledger.open("job")
+        job_b = rig.hands.queue.add("b1", {"want": "开网页", "text": ""}, "browse", {})
+        await rig.hands.queue.execute(job_b)
+        assert "b1" not in rig.hands.queue.jobs
+        job_p = rig.hands.queue.add("p1", {"want": "发消息", "text": ""}, "post", {})
+        await rig.hands.queue.execute(job_p)
+        assert "p1" in rig.hands.queue.jobs
+        await rig.hands.close()
+    run(scenario)

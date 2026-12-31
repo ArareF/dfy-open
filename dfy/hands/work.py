@@ -105,13 +105,20 @@ class Queue:
         self.check = unread  # 出口接入同一份外来内容检查
 
     def start(self):
-        self.jobs = {j["id"]: j for j in self.ledger.open("job") if j["tool"] in self.tools}
-        for job in self.jobs.values():
+        self.jobs = {}
+        for job in self.ledger.open("job"):
+            tool = self.tools.get(job["tool"])
+            if not tool:
+                continue
+            if job["state"] == "uncertain" and not tool.sends:
+                self.ledger.put("job", job, False)
+                continue
+            self.jobs[job["id"]] = job
             if job["state"] == "running":
                 # 上次做到一半没了：会发到外面的先看一眼，别的重做
-                sends = self.tools[job["tool"]].sends
+                sends = tool.sends
                 job["state"] = "uncertain" if sends else "queued"
-                if sends and self.tools[job["tool"]].slow:
+                if sends and tool.slow:
                     self._launch(job)
         self.pump()
 
@@ -126,7 +133,8 @@ class Queue:
         return job
 
     def _save(self, job):
-        open = job["state"] in ("queued", "running", "uncertain")
+        tool = self.tools.get(job["tool"])
+        open = job["state"] in ("queued", "running") or (job["state"] == "uncertain" and bool(tool and tool.sends))
         self.ledger.put("job", job, open)
         if not open:
             self.jobs.pop(job["id"], None)

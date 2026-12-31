@@ -19,6 +19,11 @@ from .preview import Preview
 from .materials import Materials
 from .remote import Remote
 
+READ_ONLY_BROWSE = frozenset({
+    "open", "navigate", "read", "screen", "next", "back",
+    "screenshot", "still", "asset", "position", "resume", "inbox", "video",
+})
+
 
 class Exit:
     def __init__(self, env, store, clock, models, private, check_file, asks, pictures, hands, hear, transport=None):
@@ -64,6 +69,8 @@ class Exit:
         except (Error, OSError) as error:
             if operation in ("open", "navigate") and "ERR_NAME_NOT_RESOLVED" in str(error):
                 return {"state": "failed", "text": "这个网址的域名解析不了，网页没打开。", "error": str(error)}
+            if operation in READ_ONLY_BROWSE:
+                return {"state": "failed", "text": "网页卡住没反应，刚才没打开。", "error": str(error)}
             return {"state": "uncertain", "text": "网页卡住没反应，拿不准刚才那下成没成。", "error": str(error)}
 
     def application(self):
