@@ -163,28 +163,38 @@ class Web:
             out["files"].append({"path": path, "description": "下载的文件"})
         return out
 
-    async def notices(self):
-        fresh = {}
+    async def glance(self, url):
+        """另开一页看一眼就关，交回它的回包和里面认得的几条。正在看的那页不动。"""
         old_page = self.page
         try:
-            for url in self.notifications:
-                opened = await self.ask("open", url=url)
-                self.page = opened["page"]
-                try:
-                    got = await self.ask("inbox" if self.name == "youtube" else "screen", page=self.page)
-                    packets = [p for p in got["packets"] if self.name != "youtube" or "/notification/get_notification_menu" in p["url"]]
-                    rows = self.unpack(packets)
-                    if not packets:
-                        raise Stopped(result("通知没能读出来。", "failed"))
-                    for row in rows:
-                        if not self.db.execute("SELECT 1 FROM seen WHERE id=?", (row["id"],)).fetchone():
-                            fresh[row["id"]] = row
-                finally:
-                    await self.browse("release", {"page": self.page})
+            self.page = (await self.ask("open", url=url))["page"]
+            try:
+                got = await self.ask("inbox" if self.name == "youtube" else "screen", page=self.page)
+                packets = [p for p in got["packets"] if self.name != "youtube" or "/notification/get_notification_menu" in p["url"]]
+                rows = self.unpack(packets)
+                if not packets:
+                    raise Stopped(result("通知没能读出来。", "failed"))
+                return packets, rows
+            finally:
+                await self.browse("release", {"page": self.page})
         finally:
             self.page = old_page
             self.put("page", old_page)
-        return self.deliver(fresh)
+
+    def unseen(self, rows):
+        return [r for r in rows if not self.db.execute("SELECT 1 FROM seen WHERE id=?", (r["id"],)).fetchone()]
+
+    async def letters(self, packets):
+        """看通知时的回包里有没有新私信。只说来了，不点进对话。"""
+        return []
+
+    async def notices(self):
+        packets, rows = [], []
+        for url in self.notifications:
+            got = await self.glance(url)
+            packets += got[0]
+            rows += got[1]
+        return self.deliver({r["id"]: r for r in self.unseen(rows + await self.letters(packets))})
 
     def deliver(self, fresh):
         with self.db:

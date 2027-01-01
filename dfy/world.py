@@ -40,8 +40,9 @@ class World:
             for tool in WebSearch(self.models, clock, self.private, self.seeing.pictures).tools():
                 self.hands.register(tool)
         self.memory = Memory(self.store, clock, self.models, app.brain, soul, self.note, lambda: self.body.full(),
-                             him=self.him)
-        self.body = Body(self.store, clock, self.memory.tidy, chance, self.store.pending, app.heart.poke)
+                             him=self.him, his=[f"{kind}:{env[name]}" for kind, name in
+                                                (("qq", "QQ_USER_ID"), ("discord", "DISCORD_USER_ID")) if env.get(name)])
+        self.body = Body(self.store, clock, self.memory.cut, self.memory.tidy, chance, self.store.pending, app.heart.poke)
         self.face = Face(self.store, clock, self.models, self.seeing.pictures, self.him,
                          voice=voice or Voice(env["VOICE_URL"]), private=self.private, stroke=self.stroke,
                          status=self.status, knock=self.body.knock, asleep=lambda: self.body.sleeping, his=lambda: self.chat.mine(),
@@ -56,6 +57,7 @@ class World:
         self.chat = Chat(self.store, clock, self.seeing.pictures, self.private, self.face.senses.hear,
                          self.face.mouth.voice, opus, self.hands.tell, self.note, self.asks,
                          him=self.him)
+        self.seeing.later = self.face.hearing.picture_waits
         self.face.recordings = self.recordings
         self.face.media = self.chat.media
         self.qq_window = None

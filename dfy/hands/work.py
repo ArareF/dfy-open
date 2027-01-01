@@ -61,7 +61,7 @@ class Tool:
     awaited: bool = False  # 她等着结果，做好马上告诉她
     lane: str = ""  # 同一家的排队，不写就按工具名
     look: Callable[[Call, dict], Awaitable[Outcome]] = unknown  # 看一眼成没成，不重发
-    stop: Callable[[Call], Awaitable[None]] | None = None  # 叫停的时候，让那边也停
+    stop: Callable[[Call], Awaitable[bool | None]] | None = None  # 叫停的时候，让那边也停。交回 False 是还什么都没发出去
     usage: str = ""  # 用法跟着程序换，交给手，不给她看
 
 
@@ -108,9 +108,7 @@ class Queue:
         self.jobs = {}
         for job in self.ledger.open("job"):
             tool = self.tools.get(job["tool"])
-            if not tool:
-                continue
-            if job["state"] == "uncertain" and not tool.sends:
+            if not tool or job["state"] == "uncertain" and not tool.sends:  # 工具已经换掉的，也不留着
                 self.ledger.put("job", job, False)
                 continue
             self.jobs[job["id"]] = job
@@ -122,10 +120,11 @@ class Queue:
                     self._launch(job)
         self.pump()
 
-    def add(self, id, request, name, args):
+    def add(self, id, request, name, args, after=""):
+        """after：做好以后接着办什么，跟着这件一起存。"""
         job = self.jobs.get(id) or self.ledger.get("job", id)
         if not job:
-            job = {"id": id, "want": request["want"], "text": request["text"], "tool": name, "args": args,
+            job = {"id": id, "want": request["want"], "text": request["text"], "tool": name, "args": args, "after": after,
                    "state": "queued", "result": "", "front": 0, "at": self.clock.now(),
                    "origins": request.get("origins", ())}
             self.jobs[id] = job
@@ -192,11 +191,14 @@ class Queue:
         self._save(job)
         for completed in self.completed:
             await completed(job, got)
-        if tool.slow and got.state == "done":
-            self.finished(job)  # 先接着办后面的，办完一起告诉她
         if got.state != "done" or not got.seen:
-            urgent = (got.state != "done" or bool(works) or tool.awaited) and not (tool.sends and got.state != "done")
-            self.tell(got.text, urgent, got.images, got.outside, job["id"])
+            urgent = bool(works) or tool.awaited if got.state == "done" else tool.awaited or not tool.sends
+            told = self.tell(got.text, urgent, got.images, got.outside, job["id"])
+            if got.images:
+                job["result"] += f"\n图的编号 {told}"  # 手拿这个编号就能发
+                self._save(job)
+        if tool.slow and got.state == "done":
+            self.finished(job)  # 还有后面的就接着办，办完一起告诉她
         return job["result"]
 
     async def cancel(self, job):
@@ -207,10 +209,10 @@ class Queue:
             await asyncio.wait([task])
         if job["state"] not in ("queued", "running", "uncertain"):
             return "刚好做完了。"
+        if task and self.tools[job["tool"]].stop:
+            sent = await self.tools[job["tool"]].stop(self.call(job)) is not False and sent
         job["state"] = "uncertain" if sent else "cancelled"
         self._save(job)
-        if task and self.tools[job["tool"]].stop:
-            await self.tools[job["tool"]].stop(self.call(job))
         self.pump()
         return "停下了，不过刚才那下说不准发出去没有。" if sent else "停下了。"
 

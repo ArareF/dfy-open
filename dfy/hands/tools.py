@@ -56,7 +56,7 @@ class Builtins:
             return Outcome("没记下：时间要写成 2026-01-02 08:30。", seen=True)
         self.ledger.put("note", {"id": call.id, "text": args["what"], "due": due, "told": False})
         self.changed.set()
-        return Outcome(f"记在本子上了：{args['what']}")
+        return Outcome(f"记在本子上了：{args['what']}", note=f"编号 {call.id}")
 
     async def notes(self, call, args):
         notes = self.ledger.open("note")

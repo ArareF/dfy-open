@@ -43,8 +43,14 @@ async def message(entry, spoken):
     start, end = clock(item.started, item.place.kind == "当面"), clock(item.ended, item.place.kind == "当面")
     when = start if start == end else f"{start}到{end}"
     who = item.place.label if item.who == item.place.name else f"{item.place.label}，{item.who}"
-    late = "，我还没说完时说的" if item.place.kind == "当面" and item.who and any(
-        s.started <= item.started < s.ended for s in spoken) else ""
+    late = ""
+    if item.place.kind == "当面" and item.who:
+        # 这一轮才给她的话，她上一轮开口时都还没听到。转字慢几秒，光看先后会以为她是在回这句
+        after = [s.started for s in spoken if s.started > item.started]
+        if any(s.started <= item.started < s.ended for s in spoken):
+            late = "，我还没说完时说的"
+        elif after:
+            late = f"，我{clock(min(after), True)}开口时还没听到这句"
     return f"{when} {who}{late}：{item.text}"
 
 

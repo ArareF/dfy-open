@@ -48,7 +48,10 @@ class Rig:
             return self.turns.pop(0) if self.turns else act()
         self.asked.append(last)
         if "快醒了，想想" in last:
-            return say('{"things": []}')
+            return called(("remember", {"things": []}))
+        for key, name in (("一直记着", "keep"), ("想想自己。", "reflect")):
+            if key in last:
+                return called((name, {}))
         return say("今天很安静。" if "写今天的日记" in last else "{}")
 
     async def pass_(self, seconds, step=60):
@@ -176,7 +179,7 @@ def test_夜里睡下整理完才醒醒来是新的一段(tmp_path):
         talking, = face.sound_files("talk")
         rig.world.store.skip(("around", "talk"))
         face._store_sound("continued", b"long", now)
-        face.continued["pc"] = [{"id": "continued", "file": ""}]
+        face.continued["pc"] = [{"id": "continued", "words": "我想", "start": now, "end": now, "file": ""}]
         continued, = face.sound_files("continued")
         old = rig.world.app.brain.state["id"]
         rig.turns = [act(Sleep())]

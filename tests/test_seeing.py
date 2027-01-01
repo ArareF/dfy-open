@@ -540,10 +540,10 @@ def test_手办完了才一起给她窗口名写反也认(tmp_path):
             rig.hear("早", place)
         await rig.pass_(20)
         rig.thoughts()
-        rig.hands.working = True
-        for place in (LAN, YARD):
-            rig.see.show(place.id)
-            rig.hands.tell("记事本上没有。", True)
+        for id, place in (("w1", LAN), ("w2", YARD)):
+            rig.hands.ledger.put("request", {"id": id})
+            rig.see.show(place.id, job=id + ":1")
+            rig.hands.tell("记事本上没有。", True, job=id + ":2")
             await settle()
         assert not rig.thoughts()  # 手还在办，不为办到一半的叫她
         rig.hear("在吗", LAN, directed=True)
@@ -552,12 +552,14 @@ def test_手办完了才一起给她窗口名写反也认(tmp_path):
         assert "在吗" in outside and "记事本" not in outside and "早" not in outside
         assert set(rig.see.opened) == {LAN.id, YARD.id}
         assert all(i.mark == "unseen" for i in rig.app.store.pending() if i.place.kind == "手上")
-        rig.hands.working = False
         rig.turns = [act(Type("小岚 QQ 私聊", "在。"))]
-        rig.app.heart.poke()
-        await rig.pass_(3)
-        finished = "".join(rig.thoughts())
-        assert "小岚：早" in finished and finished.count("记事本上没有。") == 2 and rig.sent == [("p1", "text", "在。")]
+        for id in ("w1", "w2"):  # 哪件交代办完了就先给哪件，不等别的
+            rig.hands.ledger.put("request", {"id": id}, open=False)
+            rig.app.heart.poke()
+            await rig.pass_(3)
+            finished = "".join(rig.thoughts())
+            assert "小岚：早" in finished and finished.count("记事本上没有。") == 1
+        assert rig.sent == [("p1", "text", "在。")]
         await rig.stop()
     run(scenario)
 
@@ -602,7 +604,7 @@ def test_画好了发完才一起告诉她(tmp_path):
     async def scenario():
         rig = Rig(tmp_path)
         drawn, posted, think = asyncio.Event(), asyncio.Event(), rig.fake.think
-        steps = [called(("draw", {})), say(), called(("post", {})), say()]
+        steps = [called(("draw", {"after": "发到小院"})), say(), called(("post", {})), say()]
 
         async def hand(messages):
             return (steps.pop(0) if steps else say()) if "你是她的手" in str(messages[0]["content"]) else await think(messages)

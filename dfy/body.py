@@ -94,9 +94,9 @@ def feelings(levels: Levels, now: float) -> tuple[float, float, float]:
 
 # 从最厉害的往下找：累、困、脑子乱，到了哪一档是什么感觉
 FEELS = (
-    ("累得不行，快撑不住了", "困得不行，眼睛都睁不开了", "脑子乱得不行，前面的事快记不住了"),
+    ("累得不行，一点力气都没了", "困得不行，眼睛都睁不开了", "脑子乱得不行，前面的事快记不住了"),
     ("很累，干什么都费劲", "很困，快撑不住了", "脑子很乱，想事情都慢了"),
-    ("挺累的，不太想动", "挺困的，老想打哈欠", "脑子里堆了不少前面的事，想找个空好好理一理"),
+    ("挺累的，有点使不上劲", "挺困的，老想打哈欠", "脑子里堆了不少前面的事，想找个空好好理一理"),
     ("有点累", "有点困", "脑子有点乱"),
 )
 
@@ -106,14 +106,16 @@ def describe(values: tuple[float, float, float]) -> str:
                for n, value in enumerate(values)]
     if not any(phrases):
         return "不累也不困，脑子清楚。"
+    if phrases[0] and not phrases[1]:
+        phrases[1] = "但一点不困"
     return "，".join(filter(None, [*phrases[:2], phrases[2] or "脑子还清楚"])) + "。"
 
 
 class Body:
-    def __init__(self, store, clock, tidy, random, contacts, poke):
-        """tidy: async () -> bool；random: () -> [0, 1)；contacts: () -> 待看的 Arrived；poke: () -> None。"""
+    def __init__(self, store, clock, cut, tidy, random, contacts, poke):
+        """cut: () -> None，睡过一夜，前面的算作一天；tidy: async () -> bool；random: () -> [0, 1)；contacts: () -> 待看的 Arrived；poke: () -> None。"""
         self.store, self.clock = store, clock
-        self.tidy, self.random, self.contacts = tidy, random, contacts
+        self.cut, self.tidy, self.random, self.contacts = cut, tidy, random, contacts
         self.poke = poke
         now = clock.now()
         self.state = store.get("body", {
@@ -236,11 +238,16 @@ class Body:
         hour = (local_hours(now) - self.levels.phase) % c.BODY_DAY
         return hour >= c.BODY_NIGHT_START or hour < c.BODY_WAKE_HOUR
 
+    def _overnight(self, slept: float, woke: float) -> bool:
+        """这一觉碰没碰到夜里。天没黑就睡下、一觉到早上的也算。"""
+        hour = (local_hours(slept) - self.levels.phase) % c.BODY_DAY
+        return self._night(slept) or hour + (woke - slept) / c.BODY_HOUR >= c.BODY_NIGHT_START
+
     async def _sleep(self, collapsed: bool):
         self._advance()
         now = self.state["updated"]
         self.state.update(sleeping=True, activity="sleep", knocks=[], slept=now, collapsed=collapsed, collapse_pending=False,
-                          tidy_due=self.state["tidy_due"] or self._night(now), next_check=now + c.BODY_SLEEP_CHECK,
+                          next_check=now + c.BODY_SLEEP_CHECK,
                           sleep_seen=[item.id for item in self.contacts()])
         self._save()
         for changed in self.sleep_changed:
@@ -304,6 +311,9 @@ class Body:
             if not self.sleeping:
                 return
             self._advance()
+            if self._overnight(self.state["slept"], self.state["updated"]):
+                self.cut()
+                self.state["tidy_due"] = True
             if not reason and self.state["tidy_due"]:
                 self.state["tidy_due"] = not await self.tidy()
             self._advance()

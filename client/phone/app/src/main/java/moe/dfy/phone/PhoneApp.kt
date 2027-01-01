@@ -8,6 +8,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -63,7 +66,7 @@ data class PhoneUi(
     val feed: CameraFeed? = null, val cameraState: CameraState = CameraState.Off, val cameraError: String = "",
     val soundRecording: Boolean = false, val soundSent: Long = 0,
     val frames: FrameStatus = FrameStatus(), val mic: MicStatus = MicStatus(), val micAlive: Boolean = false,
-    val micError: String = "", val updateAvailable: Boolean = false,
+    val micError: String = "", val soundError: String = "", val updateAvailable: Boolean = false,
     val lastState: Long = 0, val typing: Boolean = false, val transcript: String = "", val knocking: Boolean = false,
     val updateText: String = "",
 ) {
@@ -71,6 +74,13 @@ data class PhoneUi(
     val canUpload get() = connected && face && present && her.attachmentChunk > 0
     val watching get() = together && her.watching
     val listening get() = together && her.listening
+}
+
+// 开着、但眼下用不了的。
+fun troubles(switches: Switches, ui: PhoneUi): Set<String> = if (switches.private) emptySet() else buildSet {
+    if (switches.mic && !ui.micAlive && ui.micError.isNotEmpty()) add("mic")
+    if (switches.sound && ui.soundGranted && ui.soundError.isNotEmpty()) add("sound")
+    if (switches.picture && ui.cameraError.isNotEmpty()) add("picture")
 }
 
 class PhoneApp : Application() {
@@ -96,6 +106,7 @@ class PhoneModel(val app: Application) {
     private var deliveryEpoch = 0
     private var sensedAt = Double.NEGATIVE_INFINITY
     private var historyBefore = now()
+    private var broken = emptySet<String>()
     val wire: Connection = Connection(scope, { settings.value }, ::hello, pending, { ui.value }, ::receive, ::delivery) { connected, notice ->
         if (!connected) attachments.interrupt()
         _ui.update { it.copy(connected = connected, typing = connected && it.typing, knocking = connected && it.knocking, notice = if (connected != it.connected) notice else it.notice,
@@ -126,6 +137,12 @@ class PhoneModel(val app: Application) {
             delivery(clean, false)
         }
         dropMic()
+        scope.launch {
+            combine(settings, ui) { settings, ui -> troubles(settings.switches, ui) }.distinctUntilChanged().collectLatest { now ->
+                if (!broken.containsAll(now)) delay(PhoneConfig.BROKEN_SECONDS * 1000)
+                if (now != broken) { broken = now; sendSwitches() }
+            }
+        }
         if (settings.value.server.isNotBlank()) wire.start()
         scope.launch {
             while (true) {
@@ -151,9 +168,11 @@ class PhoneModel(val app: Application) {
 
     private fun hello() = JSONObject().put("type", "hello").put("hush", true).put("token", settings.value.token)
         .put("device", preferences.device).put("name", settings.value.name).put("kind", "phone").put("now", now())
-        .put("present", ui.value.present).put("face", ui.value.face).put("switches", wireSwitches()).put("have", JSONArray(playback.have + pending.read().filter { it.id.startsWith("played:") }.map { it.id.removePrefix("played:") }))
+        .put("present", ui.value.present).put("face", ui.value.face).put("switches", wireSwitches()).put("broken", JSONArray(broken)).put("have", JSONArray(playback.have + pending.read().filter { it.id.startsWith("played:") }.map { it.id.removePrefix("played:") }))
 
     private fun wireSwitches() = settings.value.switches.let { it.copy(sound = it.sound && ui.value.soundGranted).json() }
+
+    private fun sendSwitches() = wire.send(JSONObject().put("type", "switches").put("switches", wireSwitches()).put("broken", JSONArray(broken)))
 
     fun save(value: Settings) {
         val previous = settings.value
@@ -193,7 +212,7 @@ class PhoneModel(val app: Application) {
         }
         _ui.update { it.copy(playing = if (value.voice && micGuard.speaking) it.activeSay else "") }
         if (previous.voice && !value.voice) playback.mute()
-        wire.send(JSONObject().put("type", "switches").put("switches", wireSwitches()))
+        sendSwitches()
         presence()
         if (wasPrivate && !value.private) wire.resumePending()
     }
@@ -227,9 +246,10 @@ class PhoneModel(val app: Application) {
     fun running(on: Boolean) { _ui.update { it.copy(running = on) }; if (!on) sensedAt = Double.NEGATIVE_INFINITY; presence() }
     fun soundRecording(on: Boolean) { _ui.update { it.copy(soundRecording = on) } }
     fun soundGranted(on: Boolean) {
-        _ui.update { it.copy(soundGranted = on, soundRecording = false, soundSent = 0) }
-        wire.send(JSONObject().put("type", "switches").put("switches", wireSwitches()))
+        _ui.update { it.copy(soundGranted = on, soundRecording = false, soundSent = 0, soundError = "") }
+        sendSwitches()
     }
+    fun soundState(error: String) { if (ui.value.soundError != error) _ui.update { it.copy(soundError = error) } }
     private var talkCaption = ""
     private var captionSent: (() -> Unit)? = null
     fun withDraft(text: String, sent: () -> Unit) {

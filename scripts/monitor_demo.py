@@ -44,7 +44,7 @@ def seed(data):
             if day != 6 and 10 < hour < 11 + day / 5:
                 kind = '在聊天' if day % 2 else '歇着'
             frame = {'kind': kind, 'doing': '在做一首小曲' if kind == '在做东西' else kind,
-                     'scene': SCENES[kind], 'feeling': '有点累，脑子还清楚。', 'online': True,
+                     'scene': SCENES[kind], 'feeling': '有点累，但一点不困，脑子还清楚。', 'online': True,
                      'troubles': [], 'levels': {'stamina': 70 + 15 * math.sin(hour / 2 + day / 4),
                                                'energy': min(100, 30 + hour * 9) if hour < 7 else 96 - (hour - 7) * 4,
                                                'clutter': max(0, hour - 7) * 3}, 'night': [22.4, 8.4],

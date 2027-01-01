@@ -19,6 +19,8 @@ class Hearing:
         self.clock = face.clock
         self.sounds = face.pictures.files
         self.hearing = set()
+        self.dictating = set()  # 他说的话，正在转字的
+        self.deaf = False  # 听写断着线
         self.continued = store.get("face_mic", {})
         self.summary = ((), "")
         self.ears = {source: asyncio.Queue() for source in ("mic", "talk", "sound")}
@@ -39,6 +41,12 @@ class Hearing:
         if source == "mic" and device.kind == "desktop":
             return self.face.available(device.id) is device and device.switches["mic"]
         return self.listening(device) and device.switches[source]
+
+    def doubled(self, device, message):
+        """她在的那台也在自动收音，同一句就不用再收一份。她到之前开的口，那台没听全，照收。"""
+        near = self.face.devices.get(self.face.where)
+        return (message["from"] == "mic" and near not in (None, device) and self.enabled(near, "mic") and "mic" not in near.broken
+                and device.id not in self.continued and message["start"] + device.offset >= self.face.moved)
 
     def reset_listening(self, device):
         # 她停听或离开，不能截断他正在说的输入。
@@ -70,14 +78,20 @@ class Hearing:
                 db.execute("INSERT OR IGNORE INTO face_heard (device, id, text, arrival) VALUES (?, ?, NULL, '')", key)
             self.hearing.add(key)
         source = message["from"]
-        if device.switches["private"] or source != "talk" and not self.enabled(device, source):
+        if device.switches["private"] or source != "talk" and not self.enabled(device, source) or self.doubled(device, message):
             if "id" in message:
                 self.hearing.discard(key)
                 with self.store.db as db:
                     db.execute("DELETE FROM face_heard WHERE device=? AND id=? AND text IS NULL", key)
                 await self.heard(device, message, "")
             return
+        if source != "sound":
+            self.dictating.add((device.id, message["start"]))
         await self.ears[source].put((device, message, data, device.audio[source], device.vision))
+
+    def picture_waits(self, item):
+        """他的话正在转字，光是画面变了就先不叫她，听清了一起给。"""
+        return bool(self.dictating) and not self.deaf and item.place.id == "face" and bool(item.images) and not item.who
 
     async def listen(self, queue):
         while True:
@@ -92,11 +106,16 @@ class Hearing:
                     heard = ""
                     break
                 except Unavailable:
+                    self.deaf = True
+                    self.face.poke()
                     if delay == config.RETRY_FIRST:
                         self.face.tell("这会儿听不见声音，先留着，好了再听。", True)
                         await self.face.note("她这会儿听不见声音，先留着，恢复后再听。")
                     await self.clock.sleep(delay)
                     delay = min(delay * config.RETRY_FACTOR, config.RETRY_MAX)
+            self.deaf = False
+            self.dictating.discard((device.id, message["start"]))
+            self.face.poke()
             if "id" in message:
                 key = (device.id, message["id"])
                 if message["from"] == "talk" and device.switches["private"]:
@@ -139,8 +158,7 @@ class Hearing:
         id = message.get("id") or uuid4().hex
         if words and (direct or to_her and message["from"] == "mic"):
             await self.face.interrupt(device)
-            if direct:
-                self.face.wrote = device.id
+            self.face.wrote = device.id
         if (vision is not None and vision != device.vision) or not self.face.watching(device):
             file, raw = "", b""
         if message["from"] == "mic":
@@ -166,7 +184,7 @@ class Hearing:
                         device, id, text, end, frames[-1].get("view") if frames else None,
                         files=[p["file"] for p in frames], first_at=parts[0]["end"])
                     self.face._came(id, text, parts[0]["start"], end, self.face.him, images,
-                                    checked=not images, device=device.id, speech="".join(p.get("speech", "") for p in parts))
+                                    checked=not images, speech="".join(p.get("speech", "") for p in parts))
                     with self.store.db as db:
                         db.executemany("UPDATE face_heard SET arrival=? WHERE device=? AND id=?",
                                        [(id, device.id, p["id"]) for p in parts])
@@ -181,7 +199,7 @@ class Hearing:
             text, images = self.face.vision.attach(device, id, text, end, message.get("view"),
                                                    raw=raw, files=(file,) if file else ())
             self.face._came(id, text, start, end, self.face.him, images, checked=bool(words) and not images,
-                            speech=words, device=device.id)
+                            speech=words, device=device.id if talk else "")
             return bool(images), words
         if not self.face.asleep():
             self.face._came(id, text, start, end, place=AROUND, directed=False, checked=bool(words))
@@ -211,12 +229,19 @@ class Hearing:
                        "AND id NOT IN (SELECT id FROM arrivals) AND arrival NOT IN (SELECT id FROM arrivals) "
                        "AND id NOT IN (SELECT id FROM face_sounds)" + keep, (cutoff, *waiting))
 
+    async def unfinished(self):
+        """他一口气说得长，切开的前半截。只给正好醒着的她看一眼，不叫醒她，说完了再整条给。"""
+        return "\n".join(
+            f"{hour(parts[0]['start'], True)}到{hour(parts[-1]['end'], True)} 当面，{self.face.him}："
+            f"{''.join(p['words'] for p in parts)}（后面还有，没说完）"
+            for id, parts in self.continued.items() if parts and id in self.face.devices)
+
     async def with_around(self):
         """周围的声音，要跳了才写个大概。想看原话，点开「周围」。"""
         given = await self.select()
-        for id in {g.item.device for g in given if g.item.device and g.item.who == self.face.him}:
-            if self.face.available(id):
-                await self.face.send(id, {"type": "typing"})
+        for id in {device.id for g in given if g.item.place.id == "face" and g.item.who == self.face.him
+                   and (device := self.face.answering(g.item))}:
+            await self.face.send(id, {"type": "typing"})
         new = [g for g in given if g.item.place == AROUND and g.mode == "notice"]
         if not new:
             return given

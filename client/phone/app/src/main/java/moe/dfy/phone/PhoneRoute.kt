@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -66,6 +67,10 @@ import java.time.LocalTime
             screenBrightness = PhoneConfig.REST_BRIGHTNESS
         }
         onDispose { activity.window.attributes = activity.window.attributes.apply { screenBrightness = previous } }
+    }
+    DisposableEffect(ui.face) {
+        if (ui.face) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
     LaunchedEffect(settings.server) {
         release = null; downloaded = false

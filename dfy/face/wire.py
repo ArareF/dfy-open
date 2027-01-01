@@ -24,6 +24,7 @@ class Device:
     offset: float  # 它的钟差多少
     present: bool
     switches: dict
+    broken: set = field(default_factory=set)  # 开着但坏了的：mic、sound、picture
     outgoing: asyncio.Queue = field(default_factory=asyncio.Queue)
     views: dict[str, int] = field(default_factory=dict)  # 等原图进入她这一轮的消息编号 → 手机取景窗编号
     sender: asyncio.Task = field(init=False)

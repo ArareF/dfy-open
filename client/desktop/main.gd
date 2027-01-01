@@ -159,7 +159,7 @@ func _build() -> void:
 		avatar.say(sentence.face, sentence.moves, sentence.get("hold", 0.0))
 		if not sentence.text.is_empty():
 			var muted: bool = sentence.get("muted", false) or sentence.audio and not voiced
-			chat.add_message(sentence.id, ("🔇 " if muted else "") + sentence.text, false)
+			chat.add_message(sentence.id, sentence.text, false, false, false, muted)
 		chat.continuation(sentence.id, speech.more)
 		chat.playing(sentence.id, voiced))
 	speech.ended.connect(func(id, more):
@@ -228,7 +228,7 @@ func _sizes() -> void:
 	avatar.resize(settings.get("avatar_scale", 1.0))
 	var text_style := c.duplicate(true)
 	var factor: float = settings.get("text_scale", 1.0)
-	for key in ["font_size", "column_width", "bubble_width", "bubble_min_width", "input_padding", "input_gap", "icon_size", "icon_button", "input_vertical_padding", "message_mark_width"]:
+	for key in ["font_size", "column_width", "bubble_width", "input_padding", "input_gap", "icon_size", "icon_button", "input_vertical_padding"]:
 		text_style[key] = roundi(c[key] * factor)
 	for icon in chat.buttons.values() + chat.indicators.values():
 		icon.c = text_style
@@ -346,8 +346,9 @@ func _layout() -> void:
 	var gap: float = c.column_gap if avatar.asleep else c.column_gap - c.chat_avatar_overlap
 	var x: float = avatar.position.x + avatar.area.size.x + gap if left_side else avatar.position.x - gap - chat.c.column_width
 	var lowest: float = c.window[1] - c.edge_margin
-	chat.position = Vector2(clampf(x, c.edge_margin, c.window[0] - c.edge_margin - chat.c.column_width),
-		avatar.position.y + c.edge_margin if edge == "top" else clampf(foot + c.avatar_margin[2] - c.edge_margin - chat.size.y, c.edge_margin, maxf(c.edge_margin, lowest - chat.size.y)))
+	chat.place(clampf(x, c.edge_margin, c.window[0] - c.edge_margin - chat.c.column_width),
+		avatar.position.y + c.edge_margin if edge == "top" else float(c.edge_margin),
+		lowest if edge == "top" else clampf(foot + c.avatar_margin[2] - c.edge_margin, c.edge_margin, lowest))
 	chat.set_direction(edge == "top", left_side)
 	away.position = Vector2(clampf(avatar.position.x if left_side else avatar.position.x + avatar.area.size.x - c.paw_size, c.edge_margin, c.window[0] - c.edge_margin - c.paw_size), clampf(foot, c.edge_margin + c.paw_size, lowest) if edge != "top" else c.edge_margin + c.paw_size)
 	away.layout(left_side, edge == "top")

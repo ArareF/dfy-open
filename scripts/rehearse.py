@@ -94,19 +94,30 @@ def brain(seen):
     return act()
 
 
+def web(messages):
+    """在网页上的那一小段。"""
+    if any(m["role"] == "tool" for m in messages):
+        return called(("finish", {"text": "弄好了。", "state": "done"}))
+    if "留言" in text_of(messages[1]).split("要办的：")[-1]:
+        return called(("browser__act", {"expect": "留下了：我也看见了。", "steps": json.dumps([
+            {"operation": "fill", "args": {"label": "留言", "text": "$原话"}}, {"operation": "click", "args": {"label": "写上"}}])}))
+    return called(("browser__open", {"url": SITE, "last": True}))
+
+
 def hand(messages):
+    if "这一小段只在" in text_of(messages[0]):
+        return web(messages)
     start = max(i for i, m in enumerate(messages) if m["role"] == "user" and "她想做的：" in text_of(m))
     want = re.findall(r"她想做的：(.*)", text_of(messages[start]))[-1]
-    if any(m["role"] == "tool" for m in messages[start:]) or "这件做好了" in text_of(messages[start]):
+    if any(m["role"] == "tool" for m in messages[start:]):
         return say()
     everything = "\n".join(map(text_of, messages))
     games = re.findall(r'\{"id": "[^\n]*', everything)
     return called({
         "开一盘五子棋": ("chess__new", {"kind": "gomoku", "name": "窗边的一盘", "mode": "一起", "color": "黑"}),
         "落在中间": ("chess__move", {"game": json.loads(games[-1])["id"], "revision": 0, "row": 8, "column": 8}) if games else None,
-        "打开那个网页": ("browser__open", {"url": SITE}),
-        "在网页上留言": ("browser__act", {"expect": "留下了：我也看见了。", "steps": json.dumps([
-            {"operation": "fill", "args": {"label": "留言", "text": "$原话"}}, {"operation": "click", "args": {"label": "写上"}}])}),
+        "打开那个网页": ("browser", {"what": "打开 " + SITE}),
+        "在网页上留言": ("browser", {"what": "在这一页写上留言"}),
         "画一片叶子": ("drawing__draw", {"prompt": "一片叶子"}),
         "在 QQ 上回他": ("chat_send", {"where": "qq:private:7", "text": "$原话"}),
         "告诉群里": ("chat_send", {"where": "qq:group:20", "text": "$原话"}),

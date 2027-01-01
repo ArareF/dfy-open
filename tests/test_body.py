@@ -28,7 +28,7 @@ class Rig:
     def __init__(self, root, now=stamp()):
         self.clock = FakeClock(now)
         self.draw, self.bedtime = .5, False
-        self.tidied = 0
+        self.tidied = self.cuts = 0
         self.release, self.tidying = asyncio.Event(), asyncio.Event()
         self.release.set()
         soul = root / "soul"
@@ -37,7 +37,7 @@ class Rig:
         self.fake = Fake(self.think)
         self.app = Wiring(root, soul, self.clock, KEYS, {}, lambda: 1800,
                           self.disconnected, self.fake.transport)
-        self.body = Body(self.app.store, self.clock, self.tidy, lambda: self.draw,
+        self.body = Body(self.app.store, self.clock, self.cut, self.tidy, lambda: self.draw,
                          self.app.store.pending, self.app.heart.poke)
         self.body.connect(self.app)
 
@@ -47,6 +47,9 @@ class Rig:
 
     async def disconnected(self, message):
         raise AssertionError(message)
+
+    def cut(self):
+        self.cuts += 1
 
     async def tidy(self):
         self.tidying.set()
@@ -89,7 +92,7 @@ def test_忙两小时歇一个半小时读写只记一次(tmp_path):
         await rig.app.start()
         rig.body.activity("busy")
         await rig.clock.advance(7200)
-        await rig.body.finished(Spent((), Turn(), {"cost": 999}, 40000, 20000, 7200, 100_000))
+        await rig.body.finished(Spent((), Turn(), {"cost": 999}, 80000, 20000, 7200, 100_000))
         busy = rig.body.levels
         assert busy.stamina == 60 and busy.energy == pytest.approx(91.96) and busy.clutter == 50
         await rig.body.head()
@@ -143,7 +146,7 @@ def test_睡着手继续做不扣体力精力小睡不重置清醒时长(tmp_pat
         assert rig.body.levels.energy == pytest.approx(35 + 5 / 6)
         assert rig.clock.now() - rig.body.state["awake_since"] == 8 * 3600
         before = rig.body.levels
-        rig.body.hand_work(2000, 0)
+        rig.body.hand_work(4000, 0)
         small = before.stamina - rig.body.levels.stamina
         assert 0.2 < small < 0.35
         mid = rig.body.levels
@@ -207,7 +210,7 @@ def test_手耗尽体力等本轮结束再睡(tmp_path):
         rig = Rig(tmp_path)
         await rig.app.start()
         rig.body.activity("busy")
-        rig.levels(stamina=0.3, energy=95)
+        rig.levels(stamina=0.15, energy=95)
         rig.draw = 0
         await rig.clock.advance(60)
         rig.body.hand_work(4000, 0)
@@ -297,6 +300,20 @@ def test_夜里自然醒先等整理换会话才清混乱(tmp_path):
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("hour, hours, tidied", [(20, 12.5, 1), (13, 3, 0)])
+def test_天没黑就睡一觉到早上也整理午觉不整理(tmp_path, hour, hours, tidied):
+    async def scenario():
+        rig = Rig(tmp_path, stamp(hour=hour))
+        await rig.app.start()
+        rig.levels(energy=60)
+        await rig.sleep()
+        await rig.clock.advance(hours * 3600)
+        assert await rig.body.ready()
+        assert rig.tidied == rig.cuts == tidied and not rig.body.state["tidy_due"]
+        await rig.app.close()
+    asyncio.run(scenario())
+
+
 def test_叫醒后会话不换欠下的整理留到下一觉(tmp_path):
     async def scenario():
         rig = Rig(tmp_path, stamp(hour=23))
@@ -307,7 +324,7 @@ def test_叫醒后会话不换欠下的整理留到下一觉(tmp_path):
         await rig.clock.advance(2 * 3600)
         await rig.body.alarm()
         assert rig.app.brain.state["id"] == original and rig.body.levels.clutter == 80
-        assert rig.tidied == 0 and rig.body.state["tidy_due"]
+        assert rig.tidied == 0 and rig.cuts == 1 and rig.body.state["tidy_due"]
         await rig.clock.advance(11 * 3600)
         await rig.sleep("nap")
         for _ in range(72):
@@ -388,7 +405,7 @@ def test_连着晚睡往后挪白天也能算夜里再逐渐调回(tmp_path):
         await rig.app.start()
         rig.levels(phase=shifts[-1])
         await rig.sleep()
-        assert rig.body.state["tidy_due"]
+        assert rig.body._night(rig.clock.now())
         late = levels.phase
         for day in range(40):
             slept = stamp(hour=23) + (41 + day) * 86400
@@ -424,6 +441,7 @@ def test_摸头立即恢复递减门槛间隔只看累困(tmp_path):
         assert rig.body.full() and rig.body.threshold() == threshold and rig.body.interval() == interval
         clear = describe(feelings(Levels(), rig.clock.now()))
         assert "清楚" in clear
+        assert "但一点不困" in describe((0.6, 0.1, 0)) and "不困" not in describe((0.6, 0.4, 0))
         await rig.app.close()
     asyncio.run(scenario())
 

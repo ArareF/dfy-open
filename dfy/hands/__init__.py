@@ -12,10 +12,11 @@ from ..received import local, quoted
 from ..store import arrived, dump
 from ..things import Arrived, Place, Refused, Rejected, Send, Unavailable, Want
 from .privacy import Permission, check_privacy
-from .tools import Builtins
+from .tools import STATES, Builtins
 from .work import Call, Ledger, Outcome, Queue, Tool, Work
 
 ORIGINAL = "$原话"
+AFTER = {"after": f"做好以后还要接着办的事，写全：发到哪儿、怎么发。要用她写好的字，就在里面写 {ORIGINAL}。没有就不写"}
 APPROVED = {"approved": "他点头的那一条的编号，还没问过他就不写"}  # 要先问过他的工具，参数里带上这个
 PLACE = Place("hands", "", "手上", "")
 HIDDEN = {"type": "text", "text": "有一段看不了"}
@@ -24,9 +25,15 @@ OPENING = f"""你是她的手。她说想做什么，你用工具去办。
 一次说了几件就全办，没说的不多做。拿不准就问她，不猜。
 她看到的原文会给你，前面的编号只给你挑，窗口编号也是。
 她要发出去的字已经写好了，text 只填 {ORIGINAL}，会原样带过去。没单独写、但想做的事里写着那句话的，text 就照抄那一句，一个字不改。
-慢的排进清单就行，接着办别的。要等前一件做完才能做的，等它做完了会再叫你。
-查新闻、资料、文章或先找链接，优先用 web_search 和 web_fetch；搜图、识图查出处优先用 web_image_search；需要登录、刷推/B站/油管、看视频或点网页按钮才用浏览器。
+慢的交代下去就行，结果会直接给她，接着办别的，不用守着。做好以后还有下一步的，写进那一步的 after，到时候会把结果和这句话给你；没写就到此为止。
+聊天里的话和图按你叫的顺序发，不用等前一条。图和作品的编号都能填进 source 直接发。
+查新闻、资料、文章或先找链接，优先用 web_search 和 web_fetch；搜图、识图查出处优先用 web_image_search；需要登录、刷推/B站/油管、看视频或点网页按钮，才去那个网站上办，一趟把要办的写全。
 没做成就停下，不自己重试。工具回的才是真的。
+发消息时顺便看一眼：她的话里说了自己接下来要去做什么、又没交代去办的，发的同时用 note 记一条。what 只写要做的事，不带「她要」「她说」。
+说现在就去的、没说什么时候的，when 都填现在的时间；说过一会儿、几点再做的，when 按那个时间填。只记，不替她去做。
+已经在办的、后面排着的、本子上已经记了的，不记。
+随口一说的（先歇会儿、去睡了、回头再说）、已经做完的、让别人去做的、只是在聊以后的，都不记。
+之后她交代去办的事，正好是本子上记着的那件，就顺手用 cross 划掉。
 """
 
 
@@ -59,6 +66,8 @@ def check(schema, args):
         spec = schema.parameters[name]
         if isinstance(spec, str) and not isinstance(value, str):
             raise ValueError(f"{name} 要写成字")
+        if isinstance(spec, dict) and spec.get("type") == "integer" and not isinstance(value, int):
+            raise ValueError(f"{name} 要写成整数")
         if isinstance(spec, dict) and value not in spec.get("enum", [value]):
             raise ValueError(f"{name} 只能是 {spec['enum']}")
 
@@ -90,6 +99,8 @@ class Hands:
 
     def register(self, tool: Tool):
         """登记或者换掉一个工具，下一步就用新的。"""
+        if tool.slow and (tool.awaited or not tool.sends):  # 做出东西、带回东西的，才有拿着结果接着办的事
+            tool = replace(tool, parameters=tool.parameters | AFTER)
         self.tools[tool.name] = tool
 
     def manuals(self):
@@ -134,15 +145,16 @@ class Hands:
     # 告诉她
 
     def tell(self, text, urgent=False, images=(), outside=False, job=""):
-        """job：是清单里哪一件的结果。"""
+        """job：是清单里哪一件的结果。交回这条的编号。"""
         id, now = uuid4().hex, self.clock.now()
         self.arrive(Arrived(id, job or id, PLACE, "", now, now, text, tuple(images), directed=urgent, checked=not outside))
+        return id
 
-    def holding(self, item):
-        """还不到告诉她的时候：手在办，或者这件做好以后接着办的还没办完，比如画好了正往群里发。"""
-        after = item.source_id + ":done"
-        return self.working or any(r["id"].startswith(after) and r.get("state") != "uncertain"
-                                   for kind in ("request", "job") for r in self.ledger.open(kind))
+    def holding(self, job):
+        """这一步的结果还不到给她的时候：叫它的那件交代还没办完，或者做好以后接着办的还没办完，比如画好了正往群里发。"""
+        after = job + ":done"
+        return any(job.startswith(r["id"] + ":") or r["id"].startswith(after) for r in self.ledger.open("request")) or any(
+            j["id"].startswith(after) and j["state"] != "uncertain" for j in self.ledger.open("job"))
 
     async def _due(self, text):
         self.tell(f"到点了，{text}", True)
@@ -151,15 +163,16 @@ class Hands:
 
     # 一件件办
 
-    def _request(self, id, want, text, extra="", origins=()):
-        self.ledger.put("request", {"id": id, "want": want, "text": text, "extra": extra, "started": False,
+    def _request(self, id, want, text, result="", origins=()):
+        """result：接着前一件办的，前一件的结果。"""
+        self.ledger.put("request", {"id": id, "want": want, "text": text, "result": result, "started": False,
                                     "origins": origins})
         self.working = True
         self.event.set()
 
     def _continue(self, job):
-        self._request(job["id"] + ":done", job["want"], job["text"],
-                      f"这件做好了：{job['result']}\n原先还交代了后面的事就接着做，没有就停。", job.get("origins", ()))
+        if after := job.get("after"):
+            self._request(job["id"] + ":done", after, job["text"] if ORIGINAL in after else "", job["result"], job["origins"])
 
     async def _limit(self, job):
         kind = {"drawing__draw": "画", "drawing__edit": "画", "music__compose": "歌"}.get(job["tool"])
@@ -210,9 +223,12 @@ class Hands:
         self._say({"role": "system", "content": OPENING + him})
         self.state["manuals"] = {}
         self.manuals()
-        jobs = "\n".join(f"{j['id']} {j['want']}" for j in self.queue.jobs.values())
+        jobs = "\n".join(f"{j['id']} {j['want']}：{STATES[j['state']]}" for j in self.queue.jobs.values())
         if jobs:
-            self._say({"role": "user", "content": f"清单上没做完的：\n{jobs}"})
+            self._say({"role": "user", "content": f"清单上的这些已经交代过了，别重做：\n{jobs}"})
+        notes = "\n".join(f"{n['id']} {n['text']}" for n in self.ledger.open("note"))
+        if notes:
+            self._say({"role": "user", "content": f"记事本上记着：\n{notes}"})
         self.state |= {"new": self.state["view"], "fresh": False}
         self.store.put("hands", self.state)
 
@@ -236,11 +252,16 @@ class Hands:
             parts.append({"type": "text", "text":
                           f"{id}｜{item.place.label}（窗口 {item.place.id}）｜{item.who}：{item.text}"})
             parts += [{"type": "image", "file": f} for f in item.images]
-        text = f"现在是{local(self.clock.now()):%Y-%m-%d %H:%M}。她想做的：{request['want']}"
+        text = f"现在是{local(self.clock.now()):%Y-%m-%d %H:%M}。"
+        text += (f"前面那件做好了：{request['result']}\n接着办：{request['want']}" if request.get("result")
+                 else f"她想做的：{request['want']}")
         if request["text"]:
             text += (f"\n要发出去的字她写好了，一共 {len(request['text'])} 个字，会整段原样带过去。"
-                     f"这儿只给你看开头：「{request['text'][:config.HAND_PEEK]}」。")
-        parts.append({"type": "text", "text": "\n".join(filter(None, [text, request["extra"]]))})
+                     f"写的是：「{request['text']}」。")
+        later = "\n".join(r["want"] for r in self.ledger.open("request") if not r["started"] and r["id"] != request["id"])
+        if later:
+            text += f"\n后面还排着没办的事（这些轮到了会再交代，现在先别办）：\n{later}"
+        parts.append({"type": "text", "text": text})
         self._say({"role": "user", "content": parts})
         self.state["new"] = []
         self.store.put("hands", self.state)
@@ -287,17 +308,20 @@ class Hands:
             if "approved" in tool.parameters and not ("approved" in args and self.his(self._item(args["approved"]))):
                 raise ValueError("这件要先问过他。告诉她去问，他点头了再做")
             if tool.sends and "text" in args:
+                if request["text"] and args["text"].strip("「」\n ") == request["text"].strip("「」\n "):
+                    args["text"] = ORIGINAL  # 整句抄上来的，和填记号一样
                 if request["text"] and args["text"] != ORIGINAL:
-                    raise ValueError(f"text 只填 {ORIGINAL}")
+                    raise ValueError(f"这不是她写的原样。text 里就写 {ORIGINAL} 这个记号，会自动换成她写的那段字")
                 if not request["text"] and not (args["text"].strip() and args["text"] in request["want"]):
                     raise ValueError("她没单独写要发的字。想做的事里写着的，text 照抄那一句，一个字不改；没写就问她")
         except ValueError as error:
             return f"没做：{error}"
+        after = args.pop("after", "")
         args = {k: request["text"] if v == ORIGINAL else v for k, v in args.items()}
-        job = self.queue.add(f"{request['id']}:{id}", request, name, args)
+        job = self.queue.add(f"{request['id']}:{id}", request, name, args, after)
         if tool.slow:
             self.queue.pump()
-            return f"排进清单了，编号 {job['id']}"
+            return "交代下去了。"
         return await self.queue.execute(job)
 
     def _waiting(self):
@@ -375,11 +399,12 @@ class Hands:
                     self.state["fresh"] = True
                     self.store.put("hands", self.state)
                 self.ledger.put("request", request, open=False)
+                self.poke()  # 这件办完了，它点开的、查到的一起给她
                 delay = config.RETRY_FIRST
             if not self.event.is_set():  # 办的时候没有新来的
                 self.working = False
                 self.changed_activity()
-                self.poke()  # 手空下来了，她点开的、查到的一起给她
+                self.poke()
             await self.event.wait()
 
     async def start(self):

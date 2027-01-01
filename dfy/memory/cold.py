@@ -42,6 +42,11 @@ class Cold:
     def get(self, id):
         return self.db.execute("SELECT * FROM memories WHERE id=?", (id,)).fetchone()
 
+    def of(self, day):
+        """这一天已经记下的事，日记不算。"""
+        return [r["text"] for r in self.db.execute(
+            "SELECT text FROM memories WHERE day=? AND NOT wrong AND source NOT LIKE '%#日记%' ORDER BY id", (day,))]
+
     def wrong(self, id):
         with nullcontext() if self.db.in_transaction else self.db:
             self.db.execute("UPDATE memories SET wrong=1 WHERE id=?", (id,))

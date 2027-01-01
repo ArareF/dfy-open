@@ -132,6 +132,59 @@ def test_bili_search_and_reply_context(tmp_path):
     asyncio.run(scenario())
 
 
+def test_推特未读私信涨了才说头一回只记数(tmp_path):
+    async def scenario():
+        tool, replay, clock, _ = rig("x", tmp_path)
+
+        async def news(dm, chat):
+            await clock.advance(600)
+            replay.screen["packets"] = [{"url": "https://x.com/i/api/graphql/a/ViewerBadgeCounts", "status": 200, "body": {"data": {
+                "viewer_v2": {"user_results": {"result": {"__typename": "User", "badge_counts": {
+                    "dm_unread_count": dm, "xchat_unread_count": chat}}}}}}}]
+            got = json.loads((await tool.run("news", {}, {"received": news.received}))["cursor"])["targets"]
+            news.received = [row["id"] for row in got]
+            return [(row["who"], row["url"]) for row in got]
+        news.received = []
+
+        assert await news(2, 0) == []
+        assert await news(2, 1) == [("私信", "https://x.com/messages")]
+        assert await news(2, 1) == [] and await news(0, 0) == [] and len(await news(0, 1)) == 1
+        tool.db.close()
+    asyncio.run(scenario())
+
+
+def test_B站新私信只报是谁旧的系统的自己发的都不报(tmp_path):
+    async def scenario():
+        tool, replay, _, _ = rig("bili", tmp_path)
+        session = lambda uid, seq, **more: {"talker_id": uid, "unread_count": 1, "system_msg_type": 0,
+            "last_msg": {"sender_uid": uid, "msg_seqno": seq, "timestamp": 1798416000, "content": "悄悄话"}} | more
+        sessions, opened = [session(7, 1)], []
+
+        async def browse(operation, args):
+            if operation == "open":
+                opened.append(args["url"])
+                return {"state": "done", "text": "", "page": "1"}
+            if operation == "release":
+                return {"state": "done", "text": ""}
+            data = {"items": []}
+            if "get_sessions" in opened[-1]:
+                data = {"session_list": sessions}
+            elif "cards" in opened[-1]:
+                data = [{"mid": 7, "name": "阿岚"}, {"mid": 8, "name": "小桥"}]
+            return replay.screen | {"packets": [{"url": opened[-1], "status": 200, "body": {"code": 0, "data": data}}]}
+        tool.browse = browse
+        assert (await tool.run("news", {}, {}))["text"] == "" and not any("cards" in url for url in opened)
+        sessions[:] = [session(7, 2), session(8, 1), session(9, 1, system_msg_type=7), session(10, 1, unread_count=0),
+                       session(11, 1, last_msg={"sender_uid": 1, "msg_seqno": 1, "timestamp": 1})]
+        got = await tool.run("news", {}, {})
+        rows = json.loads(got["cursor"])["targets"]
+        assert [row["who"] for row in rows] == ["阿岚的私信", "小桥的私信"] and "悄悄话" not in str(got)
+        assert opened[-1].endswith("uids=7,8")
+        assert (await tool.run("news", {}, {"received": [row["id"] for row in rows]}))["text"] == ""
+        tool.db.close()
+    asyncio.run(scenario())
+
+
 def test_rate_limit_waits_on_fake_clock_and_keeps_seen(tmp_path):
     async def scenario():
         tool, replay, clock, fixture = rig("bili", tmp_path)
@@ -210,7 +263,8 @@ def test_headless_page_captures_response_and_checks_before_send(tmp_path, monkey
                     await request.fulfill(body="发好了。")
                 elif url == "https://x.com/home":
                     await request.fulfill(content_type="text/html; charset=utf-8", body='''<body>窗外开始下雪了。
-                    <a data-testid="AppTabBar_Profile_Link" href="/myself">我</a>
+                    <a data-testid="AppTabBar_Profile_Link" href="/myself" hidden>我</a>
+                    <script>setTimeout(()=>document.querySelector('a').hidden=false,2500);</script>
                     <input aria-label="留言"><button hidden onclick="fetch('/send',{method:'POST',body:document.querySelector('input').value}).then(()=>this.textContent='发好了。')">发送</button>
                     <script>document.querySelector('input').oninput=()=>setTimeout(()=>document.querySelector('button').hidden=false,100);</script>
                     <video></video><script>fetch('/i/api/graphql/replay/HomeTimeline');</script></body>''')
@@ -249,6 +303,12 @@ def test_headless_page_captures_response_and_checks_before_send(tmp_path, monkey
             await browser.pages[lost["page"]].evaluate("window.ytcfg.get=()=>true")
             await browser.waiting()
             assert not browser.pages and not asks
+            await context.route(youtube, lambda route: route.fulfill(
+                content_type="text/html", body="<script>window.ytcfg={get:()=>true}</script>"))
+            page = (await browser.act("open", {"url": youtube}))["page"]
+            await browser.act("screen", {"page": page})  # 头像没出来也不算掉登录
+            await browser.act("close", {"page": page})
+            assert not asks
             feed = "https://api.bilibili.com/x/msgfeed/reply"
             reply = {"code": -101}
             await context.route(feed, lambda route: route.fulfill(json=reply))

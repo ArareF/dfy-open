@@ -17,6 +17,7 @@ from ..face.sound import opus
 from ..hands.work import Call, Outcome, Tool, Work
 from ..hands import PLACE
 from ..things import Arrived, Place, Unavailable
+from .errand import Errand
 from .works import SOUNDS, keep
 
 
@@ -27,6 +28,7 @@ class Remote:
                                       timeout=LIMITS["seconds"] + config.EXIT_SECONDS, transport=transport)
         self.store, self.clock, self.pictures, self.hands, self.hear = store, clock, pictures, hands, hear
         self.catalog, self.down, self.looked = {}, False, {}
+        self.trips = {}  # 正在上网的一趟趟，工具换了版也找得到
         self.opened = []  # focus(place, label)：打开网页就算专注
         self.completed = []  # async (工具名, 做法, 参数, Outcome)，给棋局这样的窗口送新东西。
         self._register(store.get("sandbox_tools", {}))  # 沙盒还没起来，先照上次的
@@ -47,14 +49,16 @@ class Remote:
     def _register(self, catalog):
         self.catalog = catalog
         for name, spec in catalog.items():
-            for action, method in spec["actions"].items():
-                if "every" in method:
-                    continue  # 自己到点去看的，手不用叫
-                self.hands.register(Tool(
-                    f"{name}__{action}", method["description"], method["parameters"], self._runner(name, action),
-                    tuple(method["required"]), slow=method["slow"], sends=method["sends"], lane=name,
-                    awaited=method.get("awaited", False), look=self._runner(name, action, True), usage=method["usage"],
-                    stop=self._stopper(name)))
+            tools = [Tool(
+                f"{name}__{action}", method["description"], method["parameters"], self._runner(name, action),
+                tuple(method["required"]), slow=method["slow"], sends=method["sends"], lane=name,
+                awaited=method.get("awaited", False), look=self._runner(name, action, True), usage=method["usage"],
+                stop=self._stopper(name)) for action, method in spec["actions"].items()
+                if "every" not in method]  # 自己到点去看的，手不用叫
+            if name in LABELS:  # 网页要看一眼才知道下一步点哪儿，整趟另开一小段去办
+                tools = [Errand(self.hands, self.store, self.trips, name, LABELS[name], tools).tool()]
+            for tool in tools:
+                self.hands.register(tool)
 
     def _stopper(self, name):
         async def stop(call):

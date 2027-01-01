@@ -13,6 +13,7 @@ object PhoneConfig {
     const val AUDIO_TAIL = 0.4
     const val AUDIO_DEAD = 3.0
     const val AUDIO_RETRY = 30.0
+    const val BROKEN_SECONDS = 40L  // 比自动重开一次长，重开就好的不报
     const val AUDIO_LEVEL_FULL = 3276.8
     const val AUDIO_MAX = 20.0
     const val OPUS_BITRATE = 24000

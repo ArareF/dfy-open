@@ -48,6 +48,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS speech_ended ON speech(ended);
             CREATE INDEX IF NOT EXISTS calls_at ON calls(json_extract(raw, '$.at'));
             CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, raw TEXT);
+            CREATE TABLE IF NOT EXISTS chat_authors (id TEXT PRIMARY KEY, user TEXT);
         """)
         if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='memory_speech'").fetchone():
             with self.db:
@@ -61,8 +62,17 @@ class Store:
         row = self.db.execute("SELECT * FROM sessions ORDER BY rowid DESC LIMIT 1").fetchone()
         if not row:
             return {}
-        said = self.db.execute("SELECT raw FROM messages WHERE session=? ORDER BY rowid", (row["id"],))
-        return dict(row) | {"messages": [json.loads(r["raw"]) for r in said]}
+        return dict(row) | {"messages": self.messages(row["id"])}
+
+    def messages(self, session) -> list:
+        return [json.loads(r["raw"]) for r in
+                self.db.execute("SELECT raw FROM messages WHERE session=? ORDER BY rowid", (session,))]
+
+    def sessions(self, since) -> list:
+        """从这一段起，每段会话的编号和有几条，早的在前。"""
+        return [tuple(r) for r in self.db.execute(
+            "SELECT id, (SELECT COUNT(*) FROM messages WHERE session=id) FROM sessions "
+            "WHERE rowid >= COALESCE((SELECT rowid FROM sessions WHERE id=?), 0) ORDER BY rowid", (since,))]
 
     def open(self, messages, last, now, offline) -> dict:
         id = uuid4().hex
@@ -99,6 +109,15 @@ class Store:
         older = "AND rowid < (SELECT rowid FROM arrivals WHERE id=?)" if before else ""
         rows = self._items(f"place=? {older} ORDER BY rowid DESC LIMIT ?", place, *([before] if before else []), count)
         return rows[::-1]
+
+    def names(self) -> dict:
+        """聊天软件里每个号码用过的名字：qq:123 → {名字: 最近一次说话}。她自己的号不算。"""
+        numbers = {}
+        for number, name, at in self.db.execute("""
+                SELECT substr(place, 1, instr(place, ':')) || user, json_extract(raw, '$.who'), MAX(json_extract(raw, '$.started'))
+                FROM arrivals JOIN chat_authors USING (id) WHERE json_extract(raw, '$.who') NOT IN ('', '我') GROUP BY 1, 2"""):
+            numbers.setdefault(number, {})[name] = at
+        return numbers
 
     def _items(self, where, *args):
         items = []

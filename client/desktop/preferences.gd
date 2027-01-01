@@ -17,6 +17,7 @@ var found := ""  # 下好了的新版
 var close: Button
 var scroll := ScrollContainer.new()
 var stack := VBoxContainer.new()
+var inset := MarginContainer.new()
 
 func setup(config: Dictionary, settings: Dictionary) -> void:
 	c = config
@@ -25,8 +26,10 @@ func setup(config: Dictionary, settings: Dictionary) -> void:
 	var frame := VBoxContainer.new()
 	add_child(frame)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.add_child(stack)
-	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_child(stack)
+	scroll.add_child(inset)
+	stack.add_theme_constant_override("separation", c.settings_gap)
 	stack.minimum_size_changed.connect(_fit)
 	var header := HBoxContainer.new()
 	var title := Style.title("设置", c)
@@ -96,11 +99,16 @@ func setup(config: Dictionary, settings: Dictionary) -> void:
 	var senses := _group(stack, "她能看到、听到的")
 	groups.append(senses)
 	var names := {"picture": "给她看屏幕", "mic": "麦克风", "sound": "电脑里的声音", "voice": "她的声音", "private": "隐私模式", "live": "直播模式"}
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", c.settings_label / 4)
+	grid.add_theme_constant_override("v_separation", c.settings_gap)
+	senses.add_child(grid)
 	for key in names:
 		var button := _toggle(settings.switches[key])
 		button.toggled.connect(func(on): switched.emit(key, on))
 		switches[key] = button
-		_row(senses, names[key], button)
+		_row(grid, names[key], button)
 	var blocked := LineEdit.new()
 	blocked.text = ", ".join(settings.blocked)
 	blocked.placeholder_text = "进程名，用逗号隔开"
@@ -117,7 +125,9 @@ func setup(config: Dictionary, settings: Dictionary) -> void:
 func _fit() -> void:
 	scroll.custom_minimum_size.y = 0
 	var room: float = c.window[1] - c.edge_margin * 2 - get_combined_minimum_size().y
-	scroll.custom_minimum_size.y = minf(stack.get_combined_minimum_size().y, room)
+	var tall := stack.get_combined_minimum_size().y
+	inset.add_theme_constant_override("margin_right", c.padding[0] if tall > room else 0)  # 要滚了才给滚动条让位
+	scroll.custom_minimum_size.y = minf(tall, room)
 
 func _group(parent: VBoxContainer, words: String) -> VBoxContainer:
 	var group := VBoxContainer.new()
@@ -128,13 +138,16 @@ func _group(parent: VBoxContainer, words: String) -> VBoxContainer:
 	parent.add_child(group)
 	return group
 
-func _row(parent: VBoxContainer, words: String, control: Control) -> void:
+func _row(parent: Container, words: String, control: Control) -> void:
 	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = c.settings_row
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var label := Style.label(words)
 	label.custom_minimum_size.x = c.settings_label
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if control is Button:
 		control.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	row.add_child(control)

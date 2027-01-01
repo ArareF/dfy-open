@@ -27,6 +27,21 @@ class Twitter(Web):
             rows.append(item(post["id_str"], who, when.strftime("%m月%d日 %H:%M"), note or post["full_text"], url))
         return rows
 
+    async def letters(self, packets):
+        """私信页要先设 PIN 才进得去，网页上的未读数不用，涨了就是来了新的。"""
+        rows = []
+        for packet in packets:
+            if "/ViewerBadgeCounts" not in packet["url"]:
+                continue
+            counts = packet["body"]["data"]["viewer_v2"]["user_results"]["result"]["badge_counts"]
+            unread = counts["dm_unread_count"] + counts["xchat_unread_count"]
+            if unread > self.get("unread", unread):  # 头一回只记下有几条
+                now = self.now()
+                rows = [item(f"dm{now}", "私信", datetime.fromtimestamp(now, ZONE).strftime("%m月%d日 %H:%M"),
+                             "推特有新私信，看不出是谁，去私信页看。", self.destinations["messages"])]
+            self.put("unread", unread)
+        return rows
+
 
 if __name__ == "__main__":
     main(Twitter, "x")

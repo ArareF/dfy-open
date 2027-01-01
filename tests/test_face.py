@@ -4,6 +4,7 @@ from base64 import b64decode
 import json
 from datetime import datetime, timezone
 from io import BytesIO
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -71,6 +72,7 @@ class Rig:
         see = Seeing(self.app.store, self.clock, self.app.models, self.app.files, lambda: .6)
         self.face = Face(self.app.store, self.clock, self.app.models, see.pictures, "林舟", voice=self.voice,
                          private=self.private, stroke=self.stroke, status=self.status)
+        see.later = self.face.hearing.picture_waits
         see.connect(self.app, self.hands)
         self.hands.connect(self.app)
         self.face.connect(self.app, self.hands)
@@ -166,6 +168,59 @@ def test_他说话她回一句放完才接着想(tmp_path):
         assert "林舟，我还没说完时说的：等等" in rig.thoughts()[0]
         assert [(i["who"], i["text"]) for i in rig.face.history(rig.clock.now() + 9)] == [
             ("他", "おかえり。（耳朵听到的，声音有点困）"), ("她", "ただいま。"), ("他", "等等"), ("她", "回来了")]
+        await rig.stop()
+    run(scenario)
+
+
+def test_打字写成当面或她在的这台也照样出声(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        phone, socket = await rig.join("phone", "phone")
+        await rig.join()
+        await rig.go("手机")
+        rig.turns = [act(Type("手机", "看清了。"), Type("当面", "是纸箱子。"), Type("书架", "别处"))]
+        await rig.from_(phone, {"type": "text", "id": "a", "text": "能看到吗"})
+        said = socket.take("say")
+        assert [(m["text"], m["audio"]) for m in said] == [("看清了。", True), ("是纸箱子。", True)]
+        for m in said:
+            await rig.from_(phone, {"type": "played", "say": m["id"]})
+        assert not rig.app.store.deliveries() and await rig.face.mouth.ready()
+        assert [i["text"] for i in rig.face.history(rig.clock.now() + 9) if i["who"] == "她"] == ["看清了。", "是纸箱子。"]
+        told = [i.text for i in rig.app.store.page("hands", "", 20)]
+        assert [t for t in told if "没发出去" in t] == ["没在看着「书架」，刚才那句没发出去。"]
+        await rig.stop()
+    run(scenario)
+
+
+def test_两台都开着麦克风时回到她在的那台(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, desk = await rig.join()
+        phone, mobile = await rig.join("phone", "phone")
+        async def speak(device, id, reply, start=None, **more):
+            rig.turns = [act(reply)]
+            await rig.from_(device, {"type": "audio", "id": id, "from": "mic", "start": start or rig.clock.now() - 100} | more, b"opus")
+            said = [[(m["text"], m["audio"]) for m in s.take("say")] for s in (desk, mobile)]
+            await rig.clock.advance(60)
+            await settle()
+            return said
+        # 她还没过来，写了设备名也送得到
+        assert await speak(pc, "a", Type("书房电脑", "在呢。")) == [[("在呢。", False)], []]
+        before = rig.clock.now() - 101
+        await rig.go("手机")
+        # 她过来之前开的口只有电脑听全了
+        assert await speak(pc, "b", Say("来了。"), before) == [[], [("来了。", True)]]
+        assert await speak(pc, "c", Say("重复。")) == [[], []]
+        assert desk.take("heard")[-1] == {"type": "heard", "id": "c", "text": ""}
+        rig.turns.clear()
+        assert await speak(phone, "d", Say("听到了。")) == [[], [("听到了。", True)]]
+        await rig.from_(phone, {"type": "switches", "switches": ON, "broken": ["mic"]})
+        assert await speak(pc, "e", Say("换电脑听。")) == [[], [("换电脑听。", True)]]
+        rig.turns = [act(Say("打字的回原处。"))]
+        await rig.from_(pc, {"type": "text", "id": "f", "text": "在吗"})
+        assert [m["text"] for m in desk.take("say")] == ["打字的回原处。"] and not mobile.take("say")
         await rig.stop()
     run(scenario)
 
@@ -291,6 +346,37 @@ def test_手机仅预览时能找到镜头过去后才收图(tmp_path):
         assert "手机" not in (await go.run(None, {})).text
         assert not socket.take("state")[-1]["watching"]
         await rig.stop()
+    run(scenario)
+
+
+def test_他的话正在转字时光是画面变了不叫她断线了就不等(tmp_path):
+    async def scenario():
+        for error in (None, Unavailable()):
+            root = tmp_path / str(error is None)
+            root.mkdir()
+            rig, release = Rig(root), asyncio.Event()
+            await rig.start()
+            pc, _ = await rig.join()
+            await rig.go()
+            rig.thoughts()
+            hear = rig.face.senses.hear
+
+            async def slow(audio):
+                await release.wait()
+                if error:
+                    raise error
+                return await hear(audio)
+            rig.face.senses.hear = slow
+            await rig.from_(pc, {"type": "audio", "id": "a", "from": "mic"}, b"opus")
+            if error:  # 后面又排了一段，断线时一样不等
+                await rig.from_(pc, {"type": "audio", "id": "b", "from": "mic", "start": rig.clock.now() - 101}, b"opus")
+            await rig.from_(pc, {"type": "picture", "stage": "main"}, WEBP)
+            assert rig.thoughts() == [] and rig.app.store.pending()
+            release.set()
+            await settle()
+            seen = rig.thoughts()[0]
+            assert "眼前" in seen and ("おかえり。" in seen) == (error is None)
+            await rig.stop()
     run(scenario)
 
 
@@ -449,6 +535,30 @@ def test_开关变了说一声隐私模式回自己这边(tmp_path):
         assert not state["here"] and not state["watching"] and rig.face.where == ""
         out = await rig.face._go(None, {"where": "书房电脑"})
         assert out.state == "failed"
+        await rig.stop()
+    run(scenario)
+
+
+def test_设备坏了和好了各说一次状态里也看得出(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, _ = await rig.join()
+        await rig.go()
+
+        async def switches(broken, **more):
+            await rig.from_(pc, {"type": "switches", "switches": ON | more, "broken": broken})
+            await rig.from_(pc, {"type": "text", "id": uuid4().hex, "text": "在吗"})
+            return rig.thoughts()[-1]
+
+        seen = await switches(["mic"])
+        assert "他的麦克风开着，但好像坏了，我这边收不到。" in seen and "麦克风开着但坏了" in seen
+        assert "好像坏了" not in await switches(["mic"], live=True)
+        seen = await switches([], live=True)
+        assert "他的麦克风又好了，我这边能收到了。" in seen and "麦克风开，" in seen
+        await switches(["mic"], live=True)
+        seen = await switches(["mic"], live=True, mic=False)  # 他自己关掉的，不算好了
+        assert "他关了麦克风。" in seen and "又好了" not in seen and "麦克风关" in seen
         await rig.stop()
     run(scenario)
 
@@ -882,6 +992,8 @@ def test_麦克风切长段等最后一段再给她且能重听全部(tmp_path):
         rig.heard = ("我想说的是", "")
         await rig.from_(pc, {"type": "audio", "id": "a", "from": "mic", "more": True}, b"first")
         assert not rig.thoughts() and not rig.app.store.items(["a"])
+        await rig.from_(pc, {"type": "touch", "id": "t", "what": "head", "seconds": 5})
+        assert rig.thoughts()[0].endswith("当面，林舟：我想说的是（后面还有，没说完）")
         assert socket.take("heard") == [{"type": "heard", "id": "a", "text": "我想说的是"}]
         await rig.stop()
         rig = Rig(tmp_path)
@@ -889,7 +1001,8 @@ def test_麦克风切长段等最后一段再给她且能重听全部(tmp_path):
         pc, socket = await rig.join()
         rig.heard = ("明天一起去。", "")
         await rig.from_(pc, {"type": "audio", "id": "b", "from": "mic"}, b"last")
-        assert "我想说的是明天一起去。" in rig.thoughts()[-1]
+        got = rig.thoughts()[-1]
+        assert "我想说的是明天一起去。" in got and "没说完" not in got
         assert rig.app.store.items(("b",))[0].speech == "我想说的是明天一起去。"
         assert [p.read_bytes() for p in rig.face.sound_files("b")] == [b"first", b"last"]
         assert not rig.face.continued

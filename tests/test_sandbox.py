@@ -18,6 +18,7 @@ from playwright.async_api import async_playwright
 from dfy.clock import FakeClock
 from dfy.exit import Exit
 from dfy.exit.browser import Browser
+from dfy.exit.errand import Errand
 from dfy.exit.gate import Provider
 from dfy.exit.remote import Remote
 from dfy.exit.works import keep
@@ -296,6 +297,23 @@ def test_网页读点填发私事出不去(tmp_path):
     asyncio.run(scenario())
 
 
+def test_截画布时盖在上面的按钮不进图(tmp_path):
+    async def scenario():
+        r = Rig(tmp_path)
+        async with r.browser() as browser, webpage() as (url, _):
+            page = (await browser.act("open", {"url": url + "/"}))["page"]
+            await browser.pages[page].set_content("""<body style="margin:0"><div><canvas width="2000" height="2000"></canvas></div>
+                <div style="position:fixed;top:0;left:0;background:white"><button style="visibility:visible!important">共有</button></div>
+                <script>const c = document.querySelector("canvas").getContext("2d");
+                c.fillStyle = "rgb(0,0,200)"; c.fillRect(0, 0, 2000, 2000); c.fillStyle = "rgb(0,200,0)"; c.fillRect(400, 300, 99, 99);</script>""")
+            colors = []
+            for still in (False, True):
+                shot = (await browser.act("screenshot", {"page": page, "still": still}))["images"][0]
+                colors.append(Image.open(tmp_path / "files" / shot).convert("RGB").getpixel((2, 2)))
+            assert min(colors[0]) > 100 and colors[1][0] < 30 and colors[1][2] > 150
+    asyncio.run(scenario())
+
+
 def test_出口要口令登录掉了叫他来好了就撤(tmp_path):
     async def scenario():
         r = Rig(tmp_path)
@@ -374,6 +392,63 @@ def test_动键鼠只带回结果用法变了补一句(tmp_path):
         r.hands.register(replace(r.hands.tools["browser_mouse"], usage="换过的用法"))
         r.hands.manuals()
         assert r.hands.messages[:-1] == before and "换过的用法" in r.hands.messages[-1]["content"]
+    asyncio.run(scenario())
+
+
+def test_上网整趟另开一段办完只带回停在的那一页(tmp_path):
+    async def scenario():
+        r = Rig(tmp_path)
+        ran, broken = [], []
+
+        def step(name, text, **more):
+            async def run(call, args):
+                ran.append((name, call, args))
+                if broken:
+                    raise Unavailable()
+                return Outcome(text, note=f"{name} 的按钮", outside=True, **more)
+            return run
+        tools = [Tool("x__open", "打开", {"url": "网址"}, step("open", "第一页"), ("url",)),
+                 Tool("x__next", "往下翻", {}, step("next", "第二页", images=("二.webp",))),
+                 Tool("x__act", "点", {"text": "字"}, step("act", "发好了"), sends=True)]
+        site = Errand(r.hands, r.store, {}, "x", "推特", tools).tool()
+        r.hands.register(site)
+        r.hands.queue.start()
+
+        # 手叫完就空出来，路过的页不给她，停在的那页给她；手只拿到图的编号
+        steps = [called(("x__open", {"url": "a"})), called(("x__next", {"last": True}))]
+        script = iter([called(("x", {"what": "翻第二页"})), say()])
+
+        async def think(messages):
+            return steps.pop(0) if "这一小段" in str(messages[0]["content"]) else next(script)
+        r.fake.think = think
+        await r.hands._process({"id": "one", "want": "翻第二页", "text": "", "started": False})
+        await asyncio.gather(*list(r.hands.queue.tasks.values()))
+        told, = r.store.pending()
+        assert told.text == "第二页" and told.images == ("二.webp",) and told.directed and not steps
+        assert "next 的按钮" not in str(r.hands.messages) and "第一页" not in told.text
+        # 下一趟接着上回那页；字还是她的原文；说不准的只看不动手
+        inner = Call("two", "回一句", "晚上好", {}, {})
+        steps[:] = [called(("x__act", {"text": "$原话"})), called(("finish", {"text": "拿不准。", "state": "uncertain"}))]
+        got = await site.run(inner, {"what": "回一句"})
+        assert got.state == "uncertain" and got.text == "拿不准。\n发好了"
+        first = next(q for q in reversed(r.fake.requests) if "上一趟停在这一页" in str(q["messages"]))
+        assert "第二页" in str(first["messages"][1]) and "next 的按钮" in str(first["messages"][1])
+        steps[:] = [called(("x__act", {"text": "$原话"})), called(("finish", {"text": "发上去了。", "state": "done"}))]
+        count = len(ran)
+        assert (await site.look(inner, {"what": "回一句"})).state == "done" and len(ran) == count
+        # 只是看的半路叫停，不说「说不准发出去没有」
+        async def think(messages):
+            await asyncio.Event().wait()
+        r.fake.think = think
+        job = r.hands.queue.add("three", {"want": "看看", "text": ""}, "x", {"what": "看看"})
+        r.hands.queue.pump()
+        await asyncio.sleep(.05)
+        assert await r.hands.queue.cancel(job) == "停下了。" and not r.hands.queue.jobs
+        r.fake.think = lambda messages: asyncio.sleep(0, steps.pop(0))
+        # 只是看的断了线，就是没看成，不留个说不准的在清单上
+        broken.append(True)
+        steps[:] = [called(("x__open", {"url": "a"}))]
+        assert (await site.run(inner, {"what": "看看"})).state == "failed"
     asyncio.run(scenario())
 
 

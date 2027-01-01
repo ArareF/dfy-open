@@ -19,6 +19,7 @@ from .wire import Device, send, state
 
 FACE = Place("face", "", "当面", "")
 SWITCHES = {"mic": "麦克风", "sound": "电脑里的声音", "picture": "画面", "voice": "我的声音", "private": "隐私模式", "live": "直播模式"}
+BROKEN, BROKE, FIXED = "开着但坏了", "他的{name}开着，但好像坏了，我这边收不到", "他的{name}又好了，我这边能收到了"
 
 
 class Face:
@@ -35,6 +36,7 @@ class Face:
         self.gone = set()  # 断了一阵没连回来的
         self.joined = asyncio.Event()
         self.where = store.get("face_where", "")
+        self.moved = 0  # 她几点到这台的
         self.knock = knock
         self.hear = store.get("face_hear", False)
         self.say = store.get("face_say", "文字")
@@ -59,9 +61,11 @@ class Face:
         self.arrive, self.spoken, self.poke, self.tell = app.arrive, app.spoken, app.heart.poke, hands.tell
         self.mouth.recover()
         app.outlets[Say] = self.mouth.accept
+        self.type, app.outlets[Type] = app.outlets[Type], self.typed
         self.hands = hands
         app.heart.ready.extend((self.mouth.ready, self._settle_knocks))
         app.received.head.append(self.situation)
+        app.received.tail.append(self.hearing.unfinished)
         app.finished.append(self.finished)
         self.opening, app.opening = app.opening, self.with_marks
         self.select, app.select = app.select, self.hearing.with_around
@@ -94,6 +98,7 @@ class Face:
     async def join(self, hello, socket):
         device = Device(hello["device"], hello["name"], hello["kind"], socket, self.clock.now() - hello["now"],
                         hello["present"], hello["switches"], hush=hello.get("hush", False), ready=hello.get("face", True))
+        device.broken = self._broken(hello)
         if device.id in self.devices:
             self.vision.reset(self.devices[device.id])
             attachments.discard(self.devices[device.id])
@@ -203,6 +208,10 @@ class Face:
     def speaking_to(self):
         return self.available(self.where) or self.available(self.wrote)
 
+    def answering(self, item):
+        """他这句该回到哪台。"""
+        return self.available(item.device) if item.device else self.speaking_to()
+
     async def reach(self):
         """话送到哪台。刚开机，等他那边连回来。"""
         if not self.speaking_to() and self.where:
@@ -216,16 +225,15 @@ class Face:
             text = "我在自己这边。"
         else:
             text = f"我在他{device.name}那边，他{'在' if device.present else '不在'}。"
+            state = {k: BROKEN if k in device.broken else "开" if on else "关" for k, on in device.switches.items()}
             if device.kind == "phone":
                 text += "这边看不到我的样子。"
             if not device.ready:
                 text += "这台没进面对面。"
             if device.kind == "phone":
-                text += (f"他的摄像头{'开' if device.switches['picture'] else '关'}，麦克风{'开' if device.switches['mic'] else '关'}，"
-                         f"声音{'开' if device.switches['sound'] else '关'}，我的声音{'开' if device.switches['voice'] else '关'}。")
+                text += f"他的摄像头{state['picture']}，麦克风{state['mic']}，声音{state['sound']}，我的声音{state['voice']}。"
             else:
-                text += (f"他的屏幕分享{'开' if device.switches['picture'] else '关'}，麦克风{'开' if device.switches['mic'] else '关'}，"
-                         f"电脑声{'开' if device.switches['sound'] else '关'}，我的声音{'开' if device.switches['voice'] else '关'}。")
+                text += f"他的屏幕分享{state['picture']}，麦克风{state['mic']}，电脑声{state['sound']}，我的声音{state['voice']}。"
             text += f"我{'看' if self.see else '没看'}画面（{self.cadence}），{'听声音' if self.hear else '没听声音'}，用{self.say}。"
             text += self._view_status(device)
 
@@ -246,7 +254,7 @@ class Face:
             old = self.devices[self.where]
             self.vision.reset(old)
             self.hearing.reset_listening(old)
-        self.where = id
+        self.where, self.moved = id, self.clock.now()
         self.store.put("face_where", id)
         self.seen.pop(id, None)
         if id in self.devices and self.devices[id].pending_knock:
@@ -299,6 +307,11 @@ class Face:
         await self.push()
         return Outcome(f"当前关注档位是「{self.cadence}」。", seen=True)
 
+    async def typed(self, delivery):
+        """窗口写的是当面，或者他的哪台设备，就是当面说话。别的照常打字。"""
+        face = {FACE.label} | {d.name for d in self.devices.values()}
+        return await (self.mouth.accept if delivery.action.where in face else self.type)(delivery)
+
     # 他那边来的
 
     async def receive(self, device, message, data):
@@ -327,7 +340,7 @@ class Face:
                 self.mouth.drop(device.id)
             await self.push()
         elif kind == "switches":
-            await self._switch(device, message["switches"])
+            await self._switch(device, message["switches"], self._broken(message))
         elif kind == "knock":
             if not self.available(device.id):
                 await self._knocked(device, "rejected")
@@ -392,12 +405,19 @@ class Face:
     def _came(self, id, text, start, end, who="", images=(), place=FACE, directed=True, checked=False, speech="", device=""):
         self.arrive(Arrived(id, id, place, who, start, end, text, tuple(images), directed=directed, checked=checked, speech=speech, device=device))
 
-    async def _switch(self, device, switches):
+    @staticmethod
+    def _broken(message):
+        """客户端报的，开着但坏了的那几样。旧客户端不报。"""
+        return {k for k in message.get("broken", ()) if message["switches"][k]}
+
+    async def _switch(self, device, switches, broken):
         names = SWITCHES | {"sound": "这里放的声音"} if device.kind == "phone" else SWITCHES
         changed = [f"他{'开' if on else '关'}了{names[k]}" for k, on in switches.items() if on != device.switches[k]]
+        changed += [BROKE.format(name=names[k]) for k in SWITCHES if k in broken - device.broken]
+        changed += [FIXED.format(name=names[k]) for k in SWITCHES if k in device.broken - broken and switches[k]]
         closed = [key for key in ("mic", "sound") if switches["private"] or device.switches[key] and not switches[key]]
         self.hearing.reset(device, closed)
-        device.switches = switches
+        device.switches, device.broken = switches, broken
         if switches["private"]:
             attachments.discard(device)
         if switches["private"] or not switches["picture"]:
@@ -413,8 +433,9 @@ class Face:
         await self.push()
 
     async def finished(self, spent):
+        heard = any(g.item.place == FACE and g.item.who == self.him for g in spent.given)
         for device in self.devices.values():
-            if any(g.item.device == device.id and g.item.who == self.him for g in spent.given):
+            if heard:  # 想的时候她可能换了台，每台都停
                 await self.send(device.id, {"type": "typing_stop"})
             if device.pending_knock and (device.deciding or any(g.item.id == device.pending_knock for g in spent.given)):
                 # 出门由手脚异步执行，go 落地前不能把「正要去」回成「没来」。

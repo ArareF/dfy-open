@@ -32,7 +32,7 @@ class Arrived:
     blocked: bool = False  # 模型不收，换成了“有一段看不了”
     checked: bool = False  # 查过有没有藏着指令，有的已经划掉
     speech: str = ""  # 人说的原话，不含画面、听感和状态描述
-    device: str = ""  # 当面消息来自哪台，回复和重启补发沿用这台
+    device: str = ""  # 当面打字、按住说话来自哪台，回复和重启补发沿用这台。自动收音的空着，回到她在的那台
     revision: int = 0  # 编辑后递增，旧检查和旧一轮不能覆盖新内容
 
 

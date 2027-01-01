@@ -185,7 +185,7 @@ class SenseService : Service() {
                 }
             }
         }
-        sound = AudioInput(scope, model::notice) { frame, at ->
+        sound = AudioInput(scope, { text -> model.notice(text); model.soundState(text) }, { alive -> if (alive) model.soundState("") }) { frame, at ->
             withContext(Dispatchers.Main) {
                 val ui = model.ui.value
                 val cadence = ui.her.cadence

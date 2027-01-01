@@ -57,6 +57,7 @@ class Desktop:
         self.hidden = asyncio.Event()  # 她的窗口已经从截图里藏好了
         self.asked = asyncio.Event()  # 他点了检查更新
         self.capture_epoch = {"mic": 0, "sound": 0}
+        self.faults = {"mic": 0, "sound": 0, "picture": 0}  # 连着几次没录到、没截到
         self.upgrade = {}
         self.pictures = Pictures(C)
 
@@ -65,6 +66,16 @@ class Desktop:
         self.view += 1
         self.request = ""
         self.pictures = Pictures(C)
+
+    def sharing(self):
+        """六个开关，和开着但坏了的那几样。自己重试一次就好的不算坏。"""
+        return {"switches": self.settings["switches"], "broken": [k for k, n in self.faults.items() if n >= C["broken_after"]]}
+
+    async def tried(self, kind, worked):
+        before = self.sharing()
+        self.faults[kind] = 0 if worked else self.faults[kind] + 1
+        if self.sharing() != before:
+            await self.outgoing({"type": "switches"} | self.sharing())
 
     async def send(self, message, audio=b"", picture=b"", screen=None):
         socket, view = self.socket, self.view
@@ -134,7 +145,7 @@ class Desktop:
                         played = [m["say"] for m, _, _ in self.outbox.items() if m["type"] == "played"]
                         await self.send({"type": "hello", "hush": True, "token": self.settings["token"], "device": self.settings["device"],
                                          "name": self.settings["name"], "kind": "desktop", "now": time.time(),
-                                         "present": self.present, "switches": self.settings["switches"], "have": list(self.have) + played})
+                                         "present": self.present, "have": list(self.have) + played} | self.sharing())
                         first = json.loads(await socket.recv())
                         if endpoint != (self.settings["server"], self.settings["token"]):
                             continue
@@ -265,6 +276,7 @@ class Desktop:
                 request, self.request = self.request, ""
                 try:
                     image, screen = await self.snapshot()
+                    await self.tried("picture", True)
                     if epoch == self.view and self.allowed("picture"):
                         at = time.time()
                         stage = self.pictures.choose(image, at, self.state["cadence"], bool(request))
@@ -281,6 +293,7 @@ class Desktop:
                     if request:
                         await self.outgoing({"type": "missed", "request": request})
                     emit({"type": "error", "text": "画面没能送出去。", "detail": str(error)})
+                    await self.tried("picture", False)
                 due = time.monotonic() + self.state["cadence"]["look"]
             await asyncio.sleep(C["poll"])
 
@@ -351,6 +364,7 @@ class Desktop:
             async for pcm, end, blocked in self.samples(process.stdout, kind):
                 if epoch != self.capture_epoch[kind]:
                     return
+                await self.tried(kind, True)
                 if kind == "sound" and self.blocked_sound:
                     cutter = Segmenter(C)
                     continue
@@ -435,6 +449,7 @@ class Desktop:
                     if kind == "mic":
                         emit({"type": "capture", "phase": "failed"})
                     failed, again = True, time.monotonic() + C["ears_retry"]
+                    await self.tried(kind, False)
                 task = None
             if not on:
                 failed = False
@@ -523,6 +538,9 @@ class Desktop:
         if previous and previous.get("input_key") != settings.get("input_key"):
             self.key_changed.set()
         self.settings = settings
+        for kind in self.faults:
+            if settings["switches"]["private"] or not settings["switches"][kind]:
+                self.faults[kind] = 0
         if settings["switches"]["private"] or not settings["switches"]["mic"] or not settings["present"]:
             self.drop_mic()
         self.configured.set()
@@ -539,7 +557,7 @@ class Desktop:
                 self.connected = False
                 await self.socket.close()
         else:
-            await self.outgoing({"type": "switches", "switches": settings["switches"]})
+            await self.outgoing({"type": "switches"} | self.sharing())
             await self.outgoing({"type": "here", "present": self.present})
             if previous["switches"]["private"] and not settings["switches"]["private"] and self.connected:
                 await self.replay()

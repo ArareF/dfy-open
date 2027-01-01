@@ -96,12 +96,14 @@ class Seeing:
         self.typing = Typing(store, clock, models, self.pictures, self.resolve, self.focus)
         self.focused = store.get("focused", {})  # 哪个地方 → [专注到几点, 名字]
         self.opened = {}  # 刚点开、往上翻的：哪个地方 → 哪几条
+        self.openers = {}  # 是手的哪一步点开的
         self.tops = {}  # 翻到了哪一条
         self.ready = {}  # 可以给她了的地方 → 这一批编号、是不是因为她可能感兴趣
         self.giving = ({}, {})  # 这一轮取到的就绪批次和打开的页
         self.muted = set(store.get("muted", []))  # 设了免打扰的群，只有找她的才说
         self.asked = {}  # 没专注的群，上次问是几点
         self.late = set()  # 她还没发完时来的
+        self.later = lambda item: False  # 这一条先不为它叫她，等别的来了一起给
         self.preparing = []  # async (原文们)：给原文前补齐附件内容
         self.last, self.news, self.watching = {}, defaultdict(asyncio.Event), {}
         store.db.execute("CREATE TABLE IF NOT EXISTS seeing_places (id TEXT PRIMARY KEY, label TEXT)")
@@ -300,21 +302,23 @@ class Seeing:
     # 该不该跳，给哪些
 
     async def found(self):
-        """外面来的马上算；她自己让手去办的，等手把交代的、接着的都办完，一起给。"""
-        opened = () if self.hands.working else self.opened
-        return any(not self.typing.busy(id) for id in {*self.ready, *opened}) or any(
-            i.mark == "unseen" and i.directed and i.place.kind not in CHAT
-            and not (i.place == HANDS and self.hands.holding(i)) for i in self.store.pending())
+        """外面来的马上算；她自己让手去办的，等那件交代和接着的都办完，一起给。"""
+        return any(not self.typing.busy(id) for id in {*self.ready, *self._opened()}) or any(
+            i.mark == "unseen" and i.directed and i.place.kind not in CHAT and not self.later(i)
+            and not (i.place == HANDS and self.hands.holding(i.source_id)) for i in self.store.pending())
+
+    def _opened(self):
+        return {place: page for place, page in self.opened.items() if not self.hands.holding(self.openers[place])}
 
     async def select(self):
-        working = self.hands.working
+        ready, opened = dict(self.ready), self._opened()
         groups = defaultdict(list)
         for item in self.store.pending():
-            if item.place == HANDS and self.hands.holding(item) or working and item.id in self.opened.get(item.place.id, ()):
+            if item.place == HANDS and self.hands.holding(item.source_id) or (
+                    item.place.id not in opened and item.id in self.opened.get(item.place.id, ())):
                 continue
             groups[item.place.id].append(item)
         given = []
-        ready, opened = dict(self.ready), {} if working else dict(self.opened)
         self.giving = (ready, opened)
         for id in {**groups, **opened}:
             if self.typing.busy(id):
@@ -418,21 +422,23 @@ class Seeing:
 
     # 手来叫的
 
-    def show(self, place, before=""):
+    def show(self, place, before="", job=""):
+        """job：手的哪一步点开的，那件交代办完了才给她。"""
         items = self.store.page(place, before, config.CHAT_PAGE)
         if items:
             self.opened[place], self.tops[place] = [i.id for i in items], items[0].id
+            self.openers[place] = job
             self.focus(place, items[-1].place.label)
             self.poke()
         return items
 
     async def _open(self, call, args):
-        if items := self.show(args["where"]):
+        if items := self.show(args["where"], job=call.id):
             return Outcome("点开了。", seen=True, note=f"最近 {len(items)} 条，还有她没看过的，都摆在她眼前了。")
         return Outcome("没找着那个窗口，没点开。", "failed")
 
     async def _older(self, call, args):
-        if self.show(args["where"], self.tops.get(args["where"], "")):
+        if self.show(args["where"], self.tops.get(args["where"], ""), call.id):
             return Outcome("往上翻了。", seen=True)
         return Outcome("翻到头了。")
 

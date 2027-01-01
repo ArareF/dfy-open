@@ -108,9 +108,10 @@ class Mouth:
     async def accept(self, delivery):
         if delivery.id in self.jobs:
             return False
-        # 依据她这一轮实际读到的消息回原设备。另一台晚到的消息不能截走这句。
-        origin = next((g.item.device for g in reversed(delivery.given) if g.item.device and g.item.who == self.face.him), "")
-        device = self.face.available(origin) if origin else self.face.speaking_to()
+        # 依据她这一轮实际读到的最后一句。另一台晚到的消息不能截走这句。
+        last = next((g.item for g in reversed(delivery.given) if g.item.place.id == "face" and g.item.who == self.face.him), None)
+        device = self.face.answering(last) if last else self.face.speaking_to()
+        origin = last.device if last else ""
         self.jobs[delivery.id] = {"parts": split(delivery.action.text), "done": [], "handed": [],
                                   "device": device.id if device else origin, "text": delivery.action.text, "checked": False}
         self._save()

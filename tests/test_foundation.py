@@ -121,7 +121,7 @@ def test_在想在说的时候来的等说完一起给(tmp_path):
         rig.app.spoken(Spoken("我还想说两句。", began + .5, rig.clock.now()))
         await settle()
         assert len(rig.fake.requests) == 2
-        assert "林舟：你慢慢想\n" in rig.seen()
+        assert "林舟，我09:00:00开口时还没听到这句：你慢慢想\n" in rig.seen()
         assert "林舟，我还没说完时说的：我还在听" in rig.seen()
         assert rig.seen().index("你慢慢想") < rig.seen().index("我还想说两句") < rig.seen().index("我还在听")
         assert "09:00:00到09:00:02 我：我还想说两句。" in rig.seen()
@@ -246,6 +246,35 @@ def test_几样一起做和什么都不做(tmp_path):
         rig.hear("不用回答")
         assert (await rig.app.brain.step()).turn == Turn(())
         assert not rig.app.store.pending() and not rig.app.store.deliveries()
+        await rig.app.close()
+    run(scenario)
+
+
+def test_先回一句再去办发到叫她的那个地方(tmp_path):
+    async def scenario():
+        yard = Place("g1", "QQ", "群", "小院")
+        do = lambda reply: called(("do", {"reply": reply, "want": "搜一下"}))
+        turns = [do("好，我去看看。"), do("嗯。"), do(""), do("等下。")]
+
+        async def think(messages):
+            return turns.pop(0)
+
+        rig = Rig(tmp_path, think)
+        await rig.app.start()
+
+        async def tick(*heard):
+            rig.sent.clear()
+            for n, (place, words, directed) in enumerate(heard):
+                now = rig.clock.now() + n
+                rig.app.arrive(Arrived(words, words, place, "小岚", now, now, words, directed=directed))
+            await rig.app.tick()
+            return [d.action for d in rig.sent]
+
+        assert await tick((yard, "你去搜", True), (yard, "哈哈", False)) == [Type("QQ 群 小院", "好，我去看看。"), Want("搜一下")]
+        assert await tick((FACE, "帮我搜", True)) == [Say("嗯。"), Want("搜一下")]
+        assert await tick((FACE, "随便说说", True)) == [Want("搜一下")]
+        assert await tick() == [Want("搜一下")]
+        assert "没发出去" in rig.app.brain.state["messages"][-1]["content"]
         await rig.app.close()
     run(scenario)
 

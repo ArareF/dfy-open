@@ -369,6 +369,8 @@ def test_手回复并at跨平台转发整段撤回(tmp_path):
         assert len(sent) == 2
         got = await r.chat.retract(call, {"where": item.place.id, "batch": call.id})
         assert got.text == "撤回了。"
+        assert "（撤回了）" in (await r.chat.recent_sent(call, {"where": item.place.id})).note
+        assert (await r.chat.look(Call("还没轮到", "", "", {}, {}), {"where": item.place.id})).text == "刚才那段没发出去。"
         assert len([p for p in r.socket.calls if p["action"] == "delete_msg"]) == 2
         got = await r.finish(asyncio.create_task(r.chat.forward(Call("forward", "转给他", "", {item.id: item}, {}),
                                                               {"where": "discord:30", "source": item.id})))
@@ -391,6 +393,21 @@ def test_未知回执不重发补看也不冒充成功(tmp_path):
         second = await r.finish(asyncio.create_task(r.chat.send_words(call, {"where": "discord:30", "text": "在吗"})))
         assert first.state == "uncertain" and second.state == "failed" and len(channel.sent) == 1
         assert (await r.chat.look(call, {"where": "discord:30"})).state == "uncertain"
+        await r.stop()
+    asyncio.run(scenario())
+
+
+def test_窗口填错了照实说没做成(tmp_path, capsys):
+    async def scenario():
+        r = Rig(tmp_path)
+        await r.start()
+        request = {"id": "q", "want": "说一句「在呢」", "text": ""}
+        for state in ("queued", "uncertain"):
+            job = r.hands.queue.add(f"q:{state}", request, "chat_voice", {"where": "face", "text": "在呢"})
+            job["state"] = state
+            assert await r.hands.queue.execute(job) == "没找到这个窗口，先看看聊天窗口。"
+            assert job["state"] == "failed" and job["id"] not in r.hands.queue.jobs
+        assert "Traceback" not in capsys.readouterr().err
         await r.stop()
     asyncio.run(scenario())
 
@@ -501,7 +518,6 @@ def test_同窗口排队不同窗口并行免打扰仍保留原话(tmp_path):
         ping["message"].append({"type": "at", "data": {"qq": "900"}})
         await r.qq.message(ping)
         assert [g.item.source_id for g in await r.app.select() if g.item.place.id == "qq:group:20"] == ["2"]
-        r.hands.working = False  # 这里没开着手，替它办完
         r.see.show("qq:group:20")
         assert any(g.item.text == "下雪了" for g in await r.app.select())
         await r.hands._act({"id": "restore", "want": "恢复小院的提醒", "text": ""}, "off", "chat_mute",
@@ -691,7 +707,7 @@ def test_睡醒恢复状态离线和重连按当时睡意(tmp_path):
         await r.start()
         async def tidy():
             pass
-        body = Body(r.app.store, r.clock, tidy, lambda: 1, r.app.store.pending, r.app.heart.poke)
+        body = Body(r.app.store, r.clock, lambda: None, tidy, lambda: 1, r.app.store.pending, r.app.heart.poke)
         body.sleep_changed.append(r.chat.sleep)
         call = Call("", "", "", {}, {})
         await r.dc.status(call, {"state": "看雪"})
@@ -710,7 +726,7 @@ def test_睡醒恢复状态离线和重连按当时睡意(tmp_path):
         await body._sleep(True)
         assert before == (len(r.socket.calls), len(r.client.presence))
         # 重建身体后，连上按存下来的睡眠状态挂。
-        body = Body(r.app.store, r.clock, tidy, lambda: 1, r.app.store.pending, r.app.heart.poke)
+        body = Body(r.app.store, r.clock, lambda: None, tidy, lambda: 1, r.app.store.pending, r.app.heart.poke)
         body.sleep_changed.append(r.chat.sleep)
         r.chat.sleeping = body.sleeping
         r.client.is_ready = lambda: True

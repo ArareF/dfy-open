@@ -79,11 +79,9 @@ def run(scenario):
 def test_一次交代三件都做原话照带(tmp_path):
     async def scenario():
         rig = Rig(tmp_path, called(
-            ("send", {"where": "qq-1", "reply_to": "m1", "text": "$原话"}), ("draw", {}), ("calculate", {"what": "3*4"})))
+            ("send", {"where": "qq-1", "reply_to": "m1", "text": "$原话"}), ("draw", {"after": "把画发到小院"}), ("calculate", {"what": "3*4"})))
         rig.tool("send", Outcome("回了小岚。", seen=True), sends=True, parameters={"where": "", "reply_to": "", "text": ""})
         rig.tool("draw", Outcome("画好了。", images=("a.webp",), works=(Work("a.webp", "一只猫"),)), slow=True)
-        busy, arrive = [], rig.hands.arrive
-        rig.hands.arrive = lambda item: (busy.append(rig.hands.working), arrive(item))
         await rig.hands.start()
         await rig.show(message("m1", "去看雪吗？"))
         await rig.want("回小岚，画只猫，算 3 乘 4", "去！")
@@ -92,8 +90,14 @@ def test_一次交代三件都做原话照带(tmp_path):
         assert set(rig.told()) == {("画好了。", True), ("3*4 = 12", True)}
         first = text(rig.fake.requests[0]["messages"][-1])
         assert "m1｜QQ 群 小院（窗口 qq-1）｜小岚：去看雪吗？" in first and "现在是2026-12-28 09:00" in first
-        assert "这件做好了：画好了。" in text(rig.fake.requests[-1]["messages"][-1])
-        assert all(busy) and not rig.hands.working  # 画好了还有后面的事，办完才轮到她
+        after = text(rig.fake.requests[-1]["messages"][-1])
+        assert "前面那件做好了：画好了。" in after and "接着办：把画发到小院" in after and "去！" not in after
+        picture = next(i for i in rig.store.pending() if i.images)
+        assert f"图的编号 {picture.id}" in after and not rig.hands._pick({"source": picture.id})
+        count = len(rig.fake.requests)
+        rig.script += [called(("draw", {}))]
+        await rig.want("再画一只", id="w2")
+        assert len(rig.fake.requests) == count + 2  # 没写后续，画好就完
         await rig.hands.close()
     run(scenario)
 
@@ -123,7 +127,7 @@ def test_编号挑错了退回重挑(tmp_path):
         await rig.show(message("m1", "在吗"), message("m2", "别处的", Place("dc-1", "Discord", "私聊", "阿远")))
         await rig.want("回小岚", "在。")
         results = [m["content"] for m in rig.fake.requests[-1]["messages"] if m["role"] == "tool"]
-        assert "没有 没有的 这一条" in results[0] and "不在这个窗口" in results[1] and "只填 $原话" in results[2]
+        assert "没有 没有的 这一条" in results[0] and "不在这个窗口" in results[1] and "不是她写的原样" in results[2]
         assert not rig.ran
         await rig.hands.close()
     run(scenario)
@@ -259,7 +263,7 @@ def test_她换新会话手也换带上没做完的(tmp_path):
         await rig.hands.changed("新的")
         await rig.want("接着", id="w2")
         sent = "\n".join(text(m) for m in rig.fake.requests[-1]["messages"])
-        assert "画猫" in sent and "眼前的" in sent and "旧的" not in sent
+        assert "画猫：在做" in sent and "眼前的" in sent and "旧的" not in sent
         await rig.hands.close()
     run(scenario)
 
@@ -326,6 +330,29 @@ def test_拒收逐条跳过接着办全拒收才放下(tmp_path, monkeypatch):
     run(scenario)
 
 
+def test_发的话里答应了的事手看得到记下就提醒(tmp_path):
+    async def scenario():
+        line = "这家店今天不开门。附近好像还有一家面包店，我去地图上找找。"
+        rig = Rig(tmp_path, called(("send", {"text": f"「{line}」"}), ("note", {"what": "去地图上找那家面包店", "when": "2026-12-28 09:00"})))
+        rig.tool("send", Outcome("发了。", seen=True), sends=True, parameters={"text": ""})
+        await rig.hands.accept(Delivery("w1", "", Send("发给他", line), ()))
+        await rig.hands.accept(Delivery("w2", "", Want("算个数"), ()))
+        await rig.hands.start()
+        await settle()
+        first = text(rig.fake.requests[0]["messages"][-1])
+        assert rig.ran[0][2]["text"] == line  # 整句抄上来的也算原话
+        assert line in first and "现在先别办）：\n算个数" in first
+        assert ("到点了，去地图上找那家面包店", True) in rig.told()
+        note, = rig.hands.ledger.open("note")
+        assert f"编号 {note['id']}" in str(rig.hands.messages)
+        rig.hands.state["fresh"] = True
+        rig.script += [called(("cross", {"note": note["id"]}))]
+        await rig.want("去地图上找那家面包店", id="w3")
+        assert f"{note['id']} 去地图上找" in str(rig.hands.messages) and not rig.hands.ledger.open("note")
+        await rig.hands.close()
+    run(scenario)
+
+
 def test_记事本到点叫她重启也不忘(tmp_path):
     async def scenario():
         rig = Rig(tmp_path, called(("note", {"what": "看雪", "when": "2026-12-28 10:00"})))
@@ -383,7 +410,7 @@ def test_群创作按来路限次续办重启和豁免(tmp_path):
         first = await job("first")
         await rig.hands.queue.execute(first)
         await rig.hands.queue.execute(first)
-        rig.hands._continue(first)
+        rig.hands._continue(first | {"after": "再写一首"})
         continued = rig.hands.queue.add("second", rig.hands.ledger.get("request", "first:done"), "music__compose", {})
         await rig.hands.queue.execute(continued)
         pending = await job("third")

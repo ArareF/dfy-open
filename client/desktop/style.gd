@@ -31,8 +31,31 @@ static func theme(c: Dictionary) -> Theme:
 		result.set_stylebox("focus", kind, box(c, c.mine))
 		result.set_color("caret_color", kind, Color(c.ink))
 	result.set_color("default_color", "RichTextLabel", Color(c.ink))
+	result.set_stylebox("slider", "HSlider", _bar(c.track, c.gauge_track, c))
+	for state in ["grabber_area", "grabber_area_highlight"]:
+		result.set_stylebox(state, "HSlider", _bar(c.gold, c.gauge_track, c))
+	var knob := Image.new()
+	var r: float = c.gauge_knob
+	knob.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><circle cx="%f" cy="%f" r="%f" fill="#%s" stroke="#%s" stroke-width="%d"/></svg>'
+		% [r * 2, r * 2, r, r, r - c.outline / 2.0, c.gold, c.ink, c.outline])
+	for state in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		result.set_icon(state, "HSlider", ImageTexture.create_from_image(knob))
+	result.set_stylebox("scroll", "VScrollBar", _bar(c.track, c.scroll_width))
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		result.set_stylebox(state, "VScrollBar", _bar(c.rule if state == "grabber" else c.gold, c.scroll_width))
 	for kind in ["VBoxContainer", "HBoxContainer"]:
 		result.set_constant("separation", kind, c.spacing)
+	return result
+
+## 滑杆和滚动条的条，给了 edge 就描边
+static func _bar(color: String, thickness: float, edge := {}) -> StyleBoxFlat:
+	var result := StyleBoxFlat.new()
+	result.bg_color = Color(color)
+	result.set_corner_radius_all(int(thickness))
+	result.set_content_margin_all(thickness / 2)
+	if not edge.is_empty():
+		result.border_color = Color(edge.ink)
+		result.set_border_width_all(edge.outline)
 	return result
 
 static func label(text: String, wrap := false) -> Label:

@@ -6,6 +6,7 @@
 import re
 
 LINE = re.compile(r"^- (\S+?)｜(随手|一般|很深)｜(.*?)(?: <!--(\d+)-->)?$", re.M)
+ALIASES = 5  # 页头最多记几个别的名字
 
 
 class Soul:
@@ -17,16 +18,20 @@ class Soul:
 
     def read(self, name):
         if self.pending is not None and name in self.pending:
-            return self.pending[name]
+            return self.pending[name] or ""
         path = self.folder / f"{name}.md"
         return path.read_text(encoding="utf-8").strip() if path.exists() else ""
 
     def write(self, name, text):
+        """text 是 None 就把这一页去掉。"""
         path = self.folder / f"{name}.md"
         if not path.resolve().is_relative_to(self.folder.resolve()):
             raise ValueError("记忆页不在灵魂文件夹里")
         if self.pending is not None:
-            self.pending[name] = text.strip()
+            self.pending[name] = text and text.strip()
+            return
+        if text is None:
+            path.unlink(missing_ok=True)
             return
         path.with_suffix(".tmp").write_text(text.strip() + "\n", encoding="utf-8", newline="\n")
         path.with_suffix(".tmp").replace(path)
@@ -36,6 +41,7 @@ class Soul:
         people = {f"认识的人/{p.stem}" for p in (self.folder / "认识的人").glob("*.md")}
         if self.pending is not None:
             people.update(p for p in self.pending if p.startswith("认识的人/"))
+            people -= {p for p, text in self.pending.items() if text is None}
         return ["长期记忆", *sorted(people)]
 
     def entries(self):
@@ -71,21 +77,37 @@ class Soul:
         return {page.split("/", 1)[1]: self.facts(page.split("/", 1)[1]) for page in self.pages()[1:]}
 
     def know(self, name, changes):
-        """只改点到的认识，空原句是新增，空新句是删除。"""
-        if not name or name in (".", "..") or "/" in name or "\\" in name:
-            raise ValueError("人物页名字不对")
+        """只改点到的认识，空原句是新增，空新句是删除。原句引错了就当新增。"""
         page = f"认识的人/{name}"
         facts = self.facts(name)
         for change in changes:
-            old, new = change["old"], " ".join(change["new"].split())
-            if old:
+            old, new = change.get("old", ""), " ".join(change.get("new", "").split())
+            if old in facts:
                 n = facts.index(old)
                 facts[n:n + 1] = [new] if new else []
             elif new and new not in facts:
                 facts.append(new)
-        lines = "\n".join(m[0] for m in LINE.finditer(self.read(page)))
-        who = "\n".join(f"- 认识｜{fact}" for fact in facts)
-        self.write(page, f"# {name}\n{who}\n\n{lines}")
+        self._page(name, self.also(name), facts, [m[0] for m in LINE.finditer(self.read(page))])
+
+    def _page(self, name, also, facts, lines):
+        head = f"# {name}" + (f"（也叫{'、'.join(also)}）" if also else "")
+        self.write(f"认识的人/{name}", "\n".join([head, *(f"- 认识｜{fact}" for fact in facts), "", *lines]))
+
+    def also(self, name):
+        """这一页上记着的别的名字。"""
+        found = re.match(r"# .*（也叫(.*)）$", self.read(f"认识的人/{name}").partition("\n")[0])
+        return found[1].split("、") if found else []
+
+    def merge(self, names, into, also):
+        """几页并成一页，换成 into 这个名字，原来的名字记在页头。"""
+        also = [n for n in dict.fromkeys([*also, *names, *(a for n in names for a in self.also(n))]) if n != into][:ALIASES]
+        if names == [into] and also == self.also(into):
+            return
+        facts = list(dict.fromkeys(f for n in names for f in self.facts(n)))
+        lines = {m[4] or m[0]: m[0] for n in names for m in LINE.finditer(self.read(f"认识的人/{n}"))}
+        for name in names:
+            self.write(f"认识的人/{name}", None)
+        self._page(into, also, facts, sorted(lines.values(), key=lambda line: line.split("｜")[0]))
 
     def edit(self, name, old, new):
         """改一句。没有原句就是往后加。"""

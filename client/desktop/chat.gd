@@ -40,7 +40,7 @@ func setup(config: Dictionary) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.size.x = c.column_width
+	stack.alignment = BoxContainer.ALIGNMENT_END
 	marks.alignment = BoxContainer.ALIGNMENT_END
 	stack.add_child(marks)
 	for entry in [["picture", "screen"], ["mic", "mic"], ["sound", "speaker"]]:
@@ -52,8 +52,8 @@ func setup(config: Dictionary) -> void:
 		indicators[entry[0]] = icon
 	notice_box.add_theme_stylebox_override("panel", Style.box(c, c.sign))
 	notice_box.add_child(notice)
+	notice_box.size_flags_horizontal = Control.SIZE_SHRINK_END
 	stack.add_child(notice_box)
-	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.hide()
 	stack.add_child(history_bar)
 	earlier = Style.button("更早的", request_history)
@@ -72,6 +72,7 @@ func setup(config: Dictionary) -> void:
 	live.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_child(live_scroll)
 	live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live.minimum_size_changed.connect(_fit_live)
 	stack.add_child(input_bar)
 	input_bar.c = c
 	var bar_style := Style.box(c, c.paper)
@@ -108,6 +109,7 @@ func setup(config: Dictionary) -> void:
 
 func tell(words: String, wrong: bool) -> void:
 	notice.text = words
+	_fit_words(notice, c.bubble_width)
 	notice.add_theme_color_override("font_color", Color(c.warning if wrong else c.ink))
 	notice.visible = not words.is_empty()
 
@@ -229,7 +231,21 @@ func connection(online: bool) -> void:
 func reading(words: String) -> float:
 	return minf(c.bubble_max_seconds, c.bubble_seconds + words.length() * c.bubble_letter_seconds)
 
-func add_message(id: String, words: String, mine: bool, pending := false, historical := false) -> Dictionary:
+## 占的地方由左右两头和上下两头定死，里面长高多少都不用挪
+func place(left: float, top: float, bottom: float) -> void:
+	position = Vector2(left, top)
+	size = Vector2(c.column_width, bottom - top)
+	stack.size = size
+
+func _fit_live() -> void:
+	live_scroll.custom_minimum_size.y = minf(c.chat_height, live.get_combined_minimum_size().y)
+
+func _fit_words(label: Label, limit: float) -> void:
+	var width: float = get_theme_font("font", "Label").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.font_size).x
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = minf(limit, ceilf(width) + 1)
+
+func add_message(id: String, words: String, mine: bool, pending := false, historical := false, muted := false) -> Dictionary:
 	var holder := HBoxContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var spacer := Control.new()
@@ -240,21 +256,29 @@ func add_message(id: String, words: String, mine: bool, pending := false, histor
 	var box := Style.box(c, c.mine if mine else c.paper)
 	var body := HBoxContainer.new()
 	panel.add_child(body)
-	var label := Style.label(words, true)
-	var width: float = minf(c.bubble_width, label.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, c.font_size).x + c.message_mark_width)
-	label.custom_minimum_size.x = maxf(c.bubble_min_width, width)
+	var limit: float = c.bubble_width
+	if muted:
+		var icon := Glyph.new()
+		icon.setup(c, "muted")
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.custom_minimum_size = Vector2.ONE * c.font_size
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		body.add_child(icon)
+		limit -= c.font_size + c.spacing
+	var label := Style.label(words)
+	_fit_words(label, limit)
 	body.add_child(label)
-	var wave := Wave.new()
-	wave.c = c
-	wave.custom_minimum_size = Vector2(c.wave_width, c.font_size)
-	wave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wave.hide()
-	body.add_child(wave)
+	var mark := Mark.new()
+	mark.c = c
+	mark.custom_minimum_size = Vector2(c.wave_width, c.font_size)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(spacer)
+	holder.add_child(mark)
 	holder.add_child(panel)
-	var row := {"id": id, "words": words, "mine": mine, "pending": pending, "playing": false, "more": false,
+	var row := {"id": id, "words": words, "mine": mine, "pending": pending, "more": false,
 		"done": historical or mine, "until": _now() + reading(words), "holder": holder, "panel": panel, "label": label,
-		"spacer": spacer, "box": box, "wave": wave, "fading": false}
+		"spacer": spacer, "box": box, "mark": mark, "fading": false}
 	if historical:
 		past.append(row)
 		history_list.add_child(holder)
@@ -271,7 +295,8 @@ func add_message(id: String, words: String, mine: bool, pending := false, histor
 
 func _align(row: Dictionary) -> void:
 	var left_side: bool = her_left != row.mine
-	row.holder.move_child(row.panel, 0 if left_side else 1)
+	row.holder.move_child(row.panel, 0 if left_side else 2)
+	row.holder.move_child(row.mark, 1)
 	row.box.set_corner_radius_all(c.radius)
 	row.box.corner_radius_bottom_left = c.tail_radius if left_side else c.radius
 	row.box.corner_radius_bottom_right = c.radius if left_side else c.tail_radius
@@ -282,7 +307,9 @@ func set_direction(top: bool, left_side: bool) -> void:
 		return
 	flipped = top
 	her_left = left_side
+	stack.alignment = BoxContainer.ALIGNMENT_BEGIN if top else BoxContainer.ALIGNMENT_END
 	marks.alignment = BoxContainer.ALIGNMENT_BEGIN if left_side else BoxContainer.ALIGNMENT_END
+	notice_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if left_side else Control.SIZE_SHRINK_END
 	for row in rows + past:
 		_align(row)
 	_order()
@@ -312,8 +339,7 @@ func ack(id: String) -> void:
 func playing(id: String, on: bool) -> void:
 	for row in rows:
 		if row.id == id:
-			row.playing = on
-			row.wave.visible = on
+			row.mark.playing = on
 			row.box.border_color = Color(c.accent if on else c.ink)
 
 func continuation(id: String, on: bool) -> void:
@@ -397,6 +423,10 @@ func close_history() -> void:
 func parts() -> Array:
 	return [marks, notice_box, history_bar, history_scroll, input_bar] + ([live_scroll] if not rows.is_empty() else [])
 
+func _hovered() -> bool:
+	var mouse := get_global_mouse_position()
+	return parts().any(func(part): return part.is_visible_in_tree() and part.get_global_rect().has_point(mouse))
+
 func _process(_delta: float) -> void:
 	if c.is_empty():
 		return
@@ -409,11 +439,11 @@ func _process(_delta: float) -> void:
 	buttons.mic.status = indicators.mic.status
 	buttons.mic.queue_redraw()
 	indicators.mic.queue_redraw()
-	var hovered := get_global_rect().has_point(get_global_mouse_position())
+	var hovered := _hovered()
 	if input_open and now - last_use > c.input_idle and input.text.is_empty() and not input.has_ime_text() and not hovered:
 		close_input()
 	for row in rows.duplicate():
-		row.label.text = row.words + (" ·" if row.pending else "") + (" …" if row.more and fmod(now, c.ellipsis_period) < c.ellipsis_on else "")
+		row.mark.waiting = row.pending or row.more
 		if hovered or input_open or history_open or not row.done or row.pending or row.more:
 			row.until = now + reading(row.words)
 			if row.fading:
@@ -425,23 +455,34 @@ func _process(_delta: float) -> void:
 			row.panel.transition.tween_callback(_remove.bind(row))
 	notice_box.visible = notice.visible
 	live_scroll.visible = not private and not history_open and not rows.is_empty()
-	live_scroll.custom_minimum_size.y = minf(c.chat_height, live.get_combined_minimum_size().y)
 	history_scroll.custom_minimum_size.y = minf(c.history_height, history_list.get_combined_minimum_size().y)
-	stack.size = Vector2(c.column_width, stack.get_combined_minimum_size().y)
-	size = stack.size
 
 func _scroll_live() -> void:
 	await get_tree().process_frame
 	live_scroll.scroll_vertical = 0 if flipped else int(live.size.y)
 
-class Wave extends Control:
+## 气泡外侧的记号：在出声画声波，后面还有或等回执画三个点。一直占着位置
+class Mark extends Control:
 	var c: Dictionary
+	var playing := false
+	var waiting := false
 	func _process(_delta: float) -> void:
 		if is_visible_in_tree():
 			queue_redraw()
 	func _draw() -> void:
 		var now := Time.get_ticks_msec() / 1000.0
-		for i in range(4):
-			var x := (i + 1) * size.x / 5
-			var height: float = size.y * (0.2 + 0.6 * absf(sin(now * c.wave_speed + i)))
-			draw_line(Vector2(x, (size.y - height) / 2), Vector2(x, (size.y + height) / 2), Color(c.accent), c.outline, true)
+		if not playing and not waiting:
+			return
+		var paper := StyleBoxFlat.new()
+		paper.bg_color = Color(c.paper)
+		paper.set_corner_radius_all(int(size.y / 2))
+		draw_style_box(paper, Rect2(Vector2.ZERO, size))
+		if playing:
+			for i in range(3):
+				var x := (i + 1) * size.x / 4
+				var height: float = size.y * (0.2 + 0.5 * absf(sin(now * c.wave_speed + i)))
+				draw_line(Vector2(x, (size.y - height) / 2), Vector2(x, (size.y + height) / 2), Color(c.accent), c.outline, true)
+		else:
+			for i in range(3):
+				var at := Vector2((i + 1) * size.x / 4, size.y / 2)
+				draw_circle(at, c.outline * 0.8, Color(c.accent, 0.4 + 0.6 * absf(sin(now * PI / c.ellipsis_period - i * 0.6))), true, -1, true)

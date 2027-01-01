@@ -16,6 +16,8 @@ from ..things import Arrived, Place, Refused, Rejected, Unavailable
 from ..seeing.typing import pieces
 from .media import Media
 
+SENT = {"done": "发出去了", "uncertain": "说不准到没到", "retracted": "撤回了"}
+
 
 class Chat:
     def __init__(self, store, clock, pictures, private, hear, voice, pack, tell, note, asks, transport=None, him=""):
@@ -38,13 +40,12 @@ class Chat:
         self.db.execute("CREATE TABLE IF NOT EXISTS chat_batches (id TEXT PRIMARY KEY, at REAL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS chat_people (place TEXT, user TEXT, name TEXT, at REAL, PRIMARY KEY(place,user))")
         self.db.execute("CREATE TABLE IF NOT EXISTS chat_changes (id TEXT PRIMARY KEY, deleted INTEGER)")
-        self.db.execute("CREATE TABLE IF NOT EXISTS chat_authors (id TEXT PRIMARY KEY, user TEXT)")
 
     def add(self, adapter):
         self.adapters[adapter.name] = adapter
 
     def connect(self, app, seeing, hands):
-        self.arrive, self.seeing = app.arrive, seeing
+        self.arrive, self.seeing, self.hands = app.arrive, seeing, hands
         for name in self.adapters:
             seeing.typing.senders[name] = self.sender
         seeing.typing.allow = self.allow
@@ -57,14 +58,15 @@ class Chat:
                      "type": "object", "description": "要 @ 的名字与用户编号", "additionalProperties": {"type": "string"}}},
                  self.send_words, ("text",), slow=True, sends=True, lane="chat", look=self.look),
             Tool("chat_file", "发一条里的附件或一件作品，排在话后面。",
-                 {"where": "窗口编号", "source": "原文或作品", "kind": {"type": "string", "enum": ["image", "voice", "file", "video"]}},
+                 {"where": "窗口编号", "source": "原文或作品", "kind": {"type": "string", "enum": ["image", "voice", "file", "video"]},
+                  "which": {"type": "integer", "description": "里面有好几个时发第几个，从 1 数。不写就全发"}},
                  self.send_file, ("where", "source", "kind"), slow=True, sends=True, lane="chat", look=self.look),
             Tool("chat_voice", "说一句发成语音，中文日语都行。", {"where": "窗口编号", "text": "要说的话"},
                  self.send_voice, ("where", "text"), slow=True, sends=True, lane="chat", look=self.look),
             Tool("chat_forward", "把看到的一条转过去，两边都能转。", {"where": "窗口编号", "source": "原文"},
                  self.forward, ("where", "source"), slow=True, sends=True, lane="chat", look=self.look),
             Tool("chat_retract", "撤回自己刚才的一整段，包括拆开的几条。",
-                 {"where": "窗口编号", "batch": "发送记录编号"}, self.retract, ("where", "batch"), slow=True, lane="chat"),
+                 {"where": "窗口编号", "batch": "发送记录编号"}, self.retract, ("where", "batch")),
             Tool("chat_mute", "给群开关免打扰。开了只提醒找她的消息，想看时仍能点开。",
                  {"where": "群窗口编号", "on": {"type": "boolean", "description": "true 开免打扰，false 恢复提醒"}},
                  self.mute, ("where", "on")),
@@ -77,10 +79,20 @@ class Chat:
             Tool("chat_recent_sent", "看自己刚才发过的几段，方便撤回。", {"where": "窗口编号"},
                  self.recent_sent, ("where",)),
         ):
-            hands.register(tool)
+            self.register(tool)
         for adapter in self.adapters.values():
-            adapter.register(hands)
+            adapter.register(self)
         app.finished.append(self.clean)
+
+    def register(self, tool):
+        """聊天工具都从这儿登记，动手前先看填的窗口在不在。"""
+        def checked(act):
+            async def run(call, args):
+                if "where" in args and args["where"] not in self.rooms:
+                    return Outcome("没找到这个窗口，先看看聊天窗口。", "failed")
+                return await act(call, args)
+            return run
+        self.hands.register(replace(tool, run=checked(tool.run), look=checked(tool.look)))
 
     def known(self, software, user, name):
         """他在各家的昵称不一样，都叫他的名字。"""
@@ -347,6 +359,8 @@ class Chat:
             item = call.items[source]
             attachments = self.media.for_item(item)
             attachments = [(kind, file) for kind, file in attachments if kind == args["kind"]]
+        if "which" in args:
+            attachments = attachments[args["which"] - 1:args["which"]] if args["which"] > 0 else []
         if not attachments:
             return Outcome("那条里没有这个附件，或者已经过期了。", "failed")
         return await self.deliver(args["where"], self.files(args["where"], attachments, call.id), call.id,
@@ -374,12 +388,12 @@ class Chat:
         return await self.deliver(where, send(), call.id)
 
     async def retract(self, call, args):
-        rows = self.db.execute("SELECT * FROM chat_sent WHERE batch=? AND place=? ORDER BY rowid",
-                               (args["batch"], args["where"])).fetchall()
-        if not rows:
-            return Outcome("没找到我发的那一段。", "failed")
         async def remove():
-            async with self.seeing.typing.locks[args["where"]]:
+            async with self.seeing.typing.locks[args["where"]]:  # 还在一句句发的，等发完再一起撤
+                rows = self.db.execute("SELECT * FROM chat_sent WHERE batch=? AND place=? ORDER BY rowid",
+                                       (args["batch"], args["where"])).fetchall()
+                if not rows:
+                    raise Refused("没找到我发的那一段。")
                 for row in rows:
                     if row["state"] == "retracted":
                         continue
@@ -392,10 +406,12 @@ class Chat:
         return await self.attempt(remove(), done="撤回了。")
 
     async def recent_sent(self, call, args):
-        rows = self.db.execute("SELECT batch, GROUP_CONCAT(about, '') AS about FROM chat_sent WHERE place=? "
+        rows = self.db.execute("SELECT batch, GROUP_CONCAT(about, '') AS about, GROUP_CONCAT(DISTINCT state) AS states "
+                               "FROM chat_sent WHERE place=? "
                                "GROUP BY batch ORDER BY MAX(rowid) DESC LIMIT ?",
                                (args["where"], config.CHAT_PAGE)).fetchall()
-        return Outcome("找到了刚才发的记录。", seen=True, note="\n".join(f"{r['batch']}：{r['about']}" for r in rows))
+        return Outcome("找到了刚才发的记录。", seen=True, note="\n".join(
+            f"{r['batch']}：{r['about']}（{'、'.join(SENT[s] for s in r['states'].split(','))}）" for r in rows))
 
     async def people(self, call, args):
         rows = self.db.execute("SELECT user, name FROM chat_people WHERE place=?", (args["where"],)).fetchall()
@@ -404,7 +420,7 @@ class Chat:
 
     async def mute(self, call, args):
         where = args["where"]
-        if where not in self.rooms or self.rooms[where]["place"]["kind"] != "群":
+        if self.rooms[where]["place"]["kind"] != "群":
             return Outcome("没找到这个群，先看看聊天窗口。", "failed")
         if not isinstance(args["on"], bool):
             return Outcome("免打扰开关需要填 true 或 false。", "failed")
@@ -436,6 +452,10 @@ class Chat:
     async def look(self, call, args):
         if self.db.execute("SELECT 1 FROM chat_batches WHERE id=?", (call.id,)).fetchone():
             return Outcome("刚才那段发出去了。")
+        # 每一条发之前先记下，没记过的就是还没轮到它
+        states = {r["state"] for r in self.db.execute("SELECT state FROM chat_sent WHERE batch=?", (call.id,))}
+        if "uncertain" not in states:
+            return Outcome("刚才那段前面发出去了，后面的没发。" if states else "刚才那段没发出去。", "failed")
         where = args.get("where", self.latest)
         await self.adapter(where).history(where)
         return Outcome("翻了翻最近的消息，还是拿不准有没有全发出去。", "uncertain")

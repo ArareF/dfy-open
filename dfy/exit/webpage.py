@@ -3,7 +3,7 @@ import asyncio
 import re
 from urllib.parse import urlsplit
 
-from playwright.async_api import Error
+from playwright.async_api import Error, TimeoutError
 
 from .. import config
 from ..things import Refused
@@ -20,7 +20,8 @@ VISIBLE = """() => [...document.querySelectorAll('a[href],img')].filter(e => {
 }).map(e => ({url:e.href || e.currentSrc, text:e.innerText || e.alt || '', image:e.tagName==='IMG'}))"""
 API = re.compile(r'https://(?:x\.com/i/api/graphql/.*|(?:www\.)?youtube\.com/youtubei/v1/.*|'
                  r'api\.bilibili\.com/x/(?:web-interface/(?:nav|popular|wbi/index/top/feed/rcmd|wbi/search/type)|'
-                 r'polymer/web-dynamic/v1/feed/all|v2/reply(?:/wbi/main|/reply)?|msgfeed/(?:reply|at))(?:\?.*)?)')
+                 r'polymer/web-dynamic/v1/feed/all|v2/reply(?:/wbi/main|/reply)?|msgfeed/(?:reply|at))(?:\?.*)?|'
+                 r'api\.vc\.bilibili\.com/(?:session_svr/v1/session_svr/get_sessions|account/v1/user/cards)(?:\?.*)?)')
 DISMISS = re.compile(r'^(拒绝所有|仅必要|关闭广告|Reject all|Only necessary|Close ad)$', re.I)
 
 
@@ -78,15 +79,14 @@ class WebPage:
             await self.dismiss(id, page)
             got = await b.read(id, page)
             host = urlsplit(page.url).hostname
-            account_selector = {"x.com": 'a[data-testid="AppTabBar_Profile_Link"]',
-                                "www.youtube.com": 'ytd-masthead #avatar-btn'}
-            if host in account_selector:
-                account = page.locator(account_selector[host])
-                if not await account.is_visible():
+            if host == "x.com":  # 油管登没登录，read 已经问过它自己了
+                account = page.locator('a[data-testid="AppTabBar_Profile_Link"]')
+                try:
+                    await account.wait_for(timeout=config.WEB_ACCOUNT_SECONDS * 1000)
+                except TimeoutError:
                     b.asks[host] = "她的账号掉登录了，要重新登一下。"
                     raise Refused("账号掉登录了，得等他重新登。")
-                if host == "x.com":
-                    got["identity"] = (await account.get_attribute("href")).strip("/")
+                got["identity"] = (await account.get_attribute("href")).strip("/")
             packets = self.responses[id][:]
             self.responses[id].clear()
             # 油管首屏的数据、B 站视频自己的简介，都随网页一起回来，不另外去要
@@ -99,7 +99,7 @@ class WebPage:
                     packets.append({"url": "https://api.bilibili.com/x/web-interface/view", "status": 200, "body": {"code": 0, "data": video}})
             for packet in packets:
                 api = urlsplit(packet["url"])
-                if api.hostname != "api.bilibili.com":
+                if api.hostname not in ("api.bilibili.com", "api.vc.bilibili.com"):
                     continue
                 body = packet["body"]
                 nav = api.path == "/x/web-interface/nav"
@@ -107,7 +107,7 @@ class WebPage:
                 if body.get("code") == -101 or (nav and body.get("code") == 0 and not body["data"]["isLogin"]):
                     b.asks["B 站"] = "B 站要重新登录。"
                     raise Refused("B 站掉登录了，得等他重新登。")
-                if body.get("code") == 0 and (nav or api.path.startswith("/x/msgfeed/")):
+                if body.get("code") == 0 and (nav or api.path.startswith(("/x/msgfeed/", "/session_svr/"))):
                     b.asks.pop("B 站", None)
             if re.search(r"账号已被冻结|账号已被封禁|Your account is suspended", got["text"]):
                 b.asks[urlsplit(page.url).netloc] = "她的账号被封了，要去看看。"

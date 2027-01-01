@@ -48,6 +48,9 @@ NEVER = re.compile(r"投币|打赏|充电|送礼|购买|coin|donat|super chat|pu
 ASK_FIRST = re.compile(r"注册|同意.*条款|sign.up|create.account|accept.*terms", re.I)
 HOME = tuple(map(ip_network, ("0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
                               "::/127", "fc00::/7", "fe80::/10")))
+# 只留画布，盖在上面的按钮、小地图都不进图
+CANVAS = ("body * { visibility: hidden !important; transition: none !important } canvas { visibility: visible !important } "
+          "body *:not(canvas, :has(canvas)) { opacity: 0 !important }")
 KEYS = ("Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space")
 
 
@@ -274,11 +277,11 @@ class Browser:
         return await self.read(id, page)
 
     async def still(self, page):
-        """等画面出来、停下再截。中间一片纯色，就是还没画出来。"""
+        """等画布上的画面出来、停下再截，只截画布。中间一片纯色，就是还没画出来。"""
         before = None
         async with asyncio.timeout(config.STILL_SECONDS):
             while True:
-                shot = await page.screenshot(type="png")
+                shot = await page.screenshot(type="png", style=CANVAS)
                 image = Image.open(BytesIO(shot)).convert("L")
                 w, h = image.size
                 middle = image.crop((w // 4, h // 4, w * 3 // 4, h * 3 // 4))

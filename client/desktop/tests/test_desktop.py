@@ -362,6 +362,41 @@ def test_stalled_capture_reopens_and_blocked_audio_keeps_microphone(client, monk
     asyncio.run(run())
 
 
+def test_broken_device_is_reported_after_retry_and_cleared(client, monkeypatch):
+    async def run():
+        monkeypatch.setitem(C, "poll", 0)
+        monkeypatch.setitem(C, "ears_retry", 0)
+        client.connected = True
+        tries = 0
+
+        async def record(kind):
+            nonlocal tries
+            tries += 1
+            if tries < 4:
+                raise OSError("没有麦克风")
+            await client.tried(kind, True)
+            await asyncio.Event().wait()
+        client.record = record
+        task = asyncio.create_task(client.ears("mic"))
+        while tries < 4:
+            await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        said = [json.loads(call.args[0]) for call in client.socket.send.await_args_list]
+        assert [m["broken"] for m in said if m["type"] == "switches"] == [["mic"], []]
+        assert client.settings["switches"]["mic"]
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await client.tried("picture", False)
+        assert client.sharing()["broken"] == []  # 重试一次就好的不报
+        await client.tried("picture", False)
+        assert client.sharing()["broken"] == ["picture"]
+        settings = deepcopy(client.settings)
+        settings["switches"]["picture"] = False
+        await client.configure(settings)
+        assert client.sharing()["broken"] == []
+    asyncio.run(run())
+
+
 def test_screen_coordinates_masks_and_window_animation(monkeypatch):
     timeline = []
     monkeypatch.setattr(windows, "rectangles", lambda blocked: timeline.append("list") or [(-1900, -150, -1800, -50)])

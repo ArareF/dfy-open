@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SignalsTest {
+    @Test fun `开着又用不了的才算坏`() {
+        val on = Switches(mic = true, sound = true, picture = true)
+        val ui = PhoneUi(soundGranted = true, micError = "录音中断", soundError = "录音中断", cameraError = "镜头中断")
+        assertEquals(setOf("mic", "sound", "picture"), troubles(on, ui))
+        assertEquals(setOf("sound", "picture"), troubles(on, ui.copy(micAlive = true)))
+        assertEquals(setOf("mic"), troubles(on.copy(picture = false), ui.copy(soundGranted = false)))
+        assertEquals(emptySet<String>(), troubles(on.copy(private = true), ui))
+        assertEquals(emptySet<String>(), troubles(on, PhoneUi(soundGranted = true)))
+    }
+
     @Test fun `播放重播和尾音不进麦克风停播后恢复`() {
         val guard = MicGuard()
         assertFalse(guard.blocked(1.0))
