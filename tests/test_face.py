@@ -24,7 +24,7 @@ from dfy.fake import KEYS, Fake, act, called, say
 from dfy.hands import Hands, Permission
 from dfy.hands.work import Call
 from dfy.seeing import Seeing, STRUCK, STRUCK_NOTE, UNREADABLE
-from dfy.things import Arrived, Place, Refused, Say, Spoken, Type, Unavailable, Want
+from dfy.things import Arrived, Place, Refused, Rejected, Say, Spoken, Type, Unavailable, Unreadable, Want
 from dfy.wiring import Wiring
 
 picture = BytesIO()
@@ -71,7 +71,7 @@ class Rig:
         self.hands = Hands(self.app.store, self.clock, self.app.models, None)
         see = Seeing(self.app.store, self.clock, self.app.models, self.app.files, lambda: .6)
         self.face = Face(self.app.store, self.clock, self.app.models, see.pictures, "林舟", voice=self.voice,
-                         private=self.private, stroke=self.stroke, status=self.status)
+                         private=self.private, stroke=self.stroke, status=self.status, chatting=see.chatting)
         see.later = self.face.hearing.picture_waits
         see.connect(self.app, self.hands)
         self.hands.connect(self.app)
@@ -81,7 +81,7 @@ class Rig:
         return ogg(f"{tone}：{text}")
 
     async def private(self, text):
-        return Permission("搬家" not in text, "里面带出了他的私事，没发。")
+        return Permission("搬家" not in text, "里面带出了他的私事")
 
     async def stroke(self, seconds):
         return "他摸了摸我的头。我身上松快了些。"
@@ -179,16 +179,17 @@ def test_打字写成当面或她在的这台也照样出声(tmp_path):
         phone, socket = await rig.join("phone", "phone")
         await rig.join()
         await rig.go("手机")
-        rig.turns = [act(Type("手机", "看清了。"), Type("当面", "是纸箱子。"), Type("书架", "别处"))]
+        rig.turns = [act(Type("手机", "看清了。"), Type("当面", "是纸箱子。"), Type("电脑那边", "别处"), Type("小院那个群", "大家好"))]
+        rig.app.arrive(Arrived("g", "g", Place("qq-1", "QQ", "群", "小院"), "小岚", 0, 0, "早"))
         await rig.from_(phone, {"type": "text", "id": "a", "text": "能看到吗"})
         said = socket.take("say")
-        assert [(m["text"], m["audio"]) for m in said] == [("看清了。", True), ("是纸箱子。", True)]
+        assert [(m["text"], m["audio"]) for m in said] == [("看清了。", True), ("是纸箱子。", True), ("别处", True)]
         for m in said:
             await rig.from_(phone, {"type": "played", "say": m["id"]})
         assert not rig.app.store.deliveries() and await rig.face.mouth.ready()
-        assert [i["text"] for i in rig.face.history(rig.clock.now() + 9) if i["who"] == "她"] == ["看清了。", "是纸箱子。"]
+        assert [i["text"] for i in rig.face.history(rig.clock.now() + 9) if i["who"] == "她"] == ["看清了。", "是纸箱子。", "别处"]
         told = [i.text for i in rig.app.store.page("hands", "", 20)]
-        assert [t for t in told if "没发出去" in t] == ["没在看着「书架」，刚才那句没发出去。"]
+        assert [t for t in told if "没发出去" in t] == ["「小院那个群」没开着，「大家好」没发出去。"]
         await rig.stop()
     run(scenario)
 
@@ -201,7 +202,7 @@ def test_两台都开着麦克风时回到她在的那台(tmp_path):
         phone, mobile = await rig.join("phone", "phone")
         async def speak(device, id, reply, start=None, **more):
             rig.turns = [act(reply)]
-            await rig.from_(device, {"type": "audio", "id": id, "from": "mic", "start": start or rig.clock.now() - 100} | more, b"opus")
+            await rig.from_(device, {"type": "audio", "id": id, "from": "mic", "start": start or rig.clock.now() - 100.5} | more, b"opus")
             said = [[(m["text"], m["audio"]) for m in s.take("say")] for s in (desk, mobile)]
             await rig.clock.advance(60)
             await settle()
@@ -413,9 +414,9 @@ def test_独立画面和跟话来的图交原文前都查(tmp_path):
         now = rig.clock.now()
         await rig.face._look(pc, WEBP, now)
         await rig.from_(pc, {"type": "text", "id": "typed", "text": "看这里"}, WEBP)
-        await rig.face._hear(pc, {"id": "voice", "from": "mic", "start": now - 100, "end": now - 100},
+        await rig.face._hear(pc, {"id": "voice", "from": "mic", "start": now - 101, "end": now - 100},
                              b"opus", rig.face._picture(WEBP))
-        await rig.face._hear(pc, {"id": "plain", "from": "mic", "start": now - 100, "end": now - 100}, b"opus", "")
+        await rig.face._hear(pc, {"id": "plain", "from": "mic", "start": now - 101, "end": now - 100}, b"opus", "")
         await rig.from_(pc, {"type": "touch", "id": "touch", "what": "head", "seconds": 1})
         await rig.from_(pc, {"type": "switches", "switches": ON | {"mic": False}})
         items = rig.app.store.pending()
@@ -591,6 +592,29 @@ def test_断线重连没收到的再送一直不回来就不说了(tmp_path):
     run(scenario)
 
 
+def test_只剩动作没做完不说没说完(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        await rig.go()
+        for id, cut in (("a", rig.face.mouth.interrupt), ("b", lambda device: rig.face.mouth.drop(device.id))):
+            rig.turns = [act(Say("おかえり\n（招手）"))]
+            await rig.from_(pc, {"type": "text", "id": id, "text": "我回来了"})
+            said = socket.take("say")
+            assert [(m["text"], m["moves"]) for m in said] == [("おかえり", []), ("", ["招手"])]
+            await rig.from_(pc, {"type": "started", "say": said[0]["id"]})
+            if id == "b":
+                await rig.from_(pc, {"type": "played", "say": said[0]["id"]})
+            cut(pc)
+            await rig.from_(pc, {"type": "played", "say": said[0]["id"]})
+            await settle()
+            assert await rig.face.mouth.ready()
+        assert not [i.text for i in rig.app.store.page("face", "", 20) + rig.app.store.pending() if "没说完" in i.text]
+        await rig.stop()
+    run(scenario)
+
+
 def test_直播先查私事不在他那边说给刚打字的那台(tmp_path):
     async def scenario():
         rig = Rig(tmp_path)
@@ -603,13 +627,50 @@ def test_直播先查私事不在他那边说给刚打字的那台(tmp_path):
         await rig.from_(phone, {"type": "played", "say": line["id"]})
         await rig.from_(phone, {"type": "text", "id": "b", "text": "还有呢"})
         assert not socket.take("say")
-        assert "没说出口，里面带出了他的私事" in rig.thoughts()[-1]
+        assert "「听说你要搬家」没说出口，里面带出了他的私事" in rig.thoughts()[-1]
         await rig.stop()
     run(scenario)
 
 
-def test_耳朵断了留着声音没听清能再听(tmp_path):
+async def same(audio):
+    return audio
+
+
+def test_读不了的录音收掉不堵后面的断线才留着(tmp_path, monkeypatch):
     async def scenario():
+        monkeypatch.setattr("dfy.face.senses.mp3", same)
+        rig = Rig(tmp_path)
+        await rig.start()
+        phone, socket = await rig.join("phone", "phone")
+        await rig.go("手机")
+        rig.fake.requests.clear()
+        now = rig.clock.now() - 100
+        await rig.from_(phone, {"type": "audio", "id": "tap", "from": "talk", "start": now - .02}, b"opus")
+        assert socket.take("ack") == [{"type": "ack", "id": "tap"}] and not rig.fake.requests
+        write, trouble = rig.face.senses._write, {config.EAR["id"]: Unreadable, config.HELIUM["id"]: Unreadable}
+
+        async def refuse(purpose, model, *parts, **extra):
+            if purpose == "耳朵" and model["id"] in trouble:
+                raise trouble[model["id"]]
+            return await write(purpose, model, *parts, **extra)
+        rig.face.senses._write = refuse
+        await rig.from_(phone, {"type": "audio", "id": "bad", "from": "talk", "caption": "看这个"}, b"opus")
+        assert socket.take("ack") == [{"type": "ack", "id": "bad"}] and not socket.take("note")
+        assert rig.app.store.items(["bad"])[0].speech == "看这个"
+        trouble[config.EAR["id"]] = Unavailable  # 一家断线、一家读不了，话可能是好的
+        await rig.from_(phone, {"type": "audio", "id": "kept", "from": "talk"}, b"opus")
+        assert not socket.take("ack") and "听不见" in socket.take("note")[0]["text"]
+        trouble.clear()
+        await rig.clock.advance(2)
+        await settle()
+        assert socket.take("ack") == [{"type": "ack", "id": "kept"}] and "おかえり" in rig.app.store.items(["kept"])[0].text
+        await rig.stop()
+    run(scenario)
+
+
+def test_耳朵断了留着声音没听清能再听(tmp_path, monkeypatch):
+    async def scenario():
+        monkeypatch.setattr("dfy.face.senses.mp3", same)
         rig = Rig(tmp_path)
         await rig.start()
         pc, socket = await rig.join()
@@ -822,7 +883,7 @@ def test_合成途中改开关送出前重新检查(tmp_path, change):
 
         async def private(text):
             checked.append(text)
-            return Permission(False, "里面带出了他的私事，没发。")
+            return Permission(False, "里面带出了他的私事")
 
         rig.face.mouth.voice, rig.face.mouth.private = voice, private
         rig.turns = [act(Say("おはよう\nまたね"))]
@@ -1005,6 +1066,211 @@ def test_麦克风切长段等最后一段再给她且能重听全部(tmp_path):
         assert "我想说的是明天一起去。" in got and "没说完" not in got
         assert rig.app.store.items(("b",))[0].speech == "我想说的是明天一起去。"
         assert [p.read_bytes() for p in rig.face.sound_files("b")] == [b"first", b"last"]
+        assert not rig.face.continued
+        await rig.stop()
+    run(scenario)
+
+
+@pytest.mark.parametrize("failure", [None, Unavailable, Rejected])
+def test_停顿没说完重启后拼齐提前交付静音只收尾(tmp_path, failure):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        await rig.go()
+        rig.heard = ("我想说的是", "")
+        rig.answers["finished"] = config.HEAR_FINISHED
+        decide = rig.app.models.decide
+
+        async def unavailable(content, questions, purpose):
+            if purpose == "说完没有" and failure:
+                raise failure
+            return await decide(content, questions, purpose)
+
+        rig.app.models.decide = unavailable
+        part = {"type": "audio", "from": "mic", "utterance": "u", "more": True, "paused": True, "picture": True}
+        await rig.from_(pc, part | {"id": "a"}, b"first", WEBP)
+        assert not rig.app.store.items(["a"]) and not rig.thoughts()
+        assert "我想说的是（后面还有，没说完）" in await rig.face.hearing.unfinished()
+        assert socket.take("heard") == [{"type": "heard", "id": "a", "text": "我想说的是"}]
+        first_image = rig.app.files / rig.face.continued[pc.id][0]["file"]
+        assert first_image.exists()
+        await rig.stop()
+
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        await rig.clock.advance(3)
+        rig.heard = ("明天一起去。", "")
+        rig.answers["finished"] = 1
+        await rig.from_(pc, part | {"id": "b"}, b"second", WEBP)
+        item, = rig.app.store.items(["b"])
+        assert item.speech == "我想说的是明天一起去。"
+        assert [p.read_bytes() for p in rig.face.sound_files("b")] == [b"first", b"second"]
+        assert len(item.images) == 1 and not first_image.exists()
+        assert rig.face.continued == {pc.id: []} and await rig.face.hearing.unfinished() == ""
+        expected = {"type": "heard", "id": "b", "text": "明天一起去。", "join": True}
+        assert socket.take("heard") == [expected]
+        asked, = [r for r in rig.fake.requests if "finished" in r.get("questions", {})]
+        assert asked["input"] == [{"type": "text", "text": "当面，他：我想说的是明天一起去。"}]
+        assert set(asked["questions"]) == {"finished"}
+        assert "我想说的是明天一起去。" in rig.thoughts()[-1]
+        await rig.stop()
+
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        assert rig.face.continued == {pc.id: []}
+        await rig.from_(pc, part | {"id": "b", "picture": False}, b"second")
+        assert socket.take("heard") == [expected] and not rig.fake.requests
+        now = rig.clock.now() - pc.offset
+        await rig.from_(pc, {"type": "audio", "id": "tail", "from": "mic", "utterance": "u", "start": now - .05}, b"silence")
+        assert not rig.face.continued and not rig.app.store.items(["tail"]) and not rig.fake.requests
+        assert [p.read_bytes() for p in rig.face.sound_files("b")] == [b"first", b"second"]
+        await rig.stop()
+    run(scenario)
+
+
+def test_判断期间又开口先不交付接上后文到收尾(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        checking, finishing, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        decide = rig.app.models.decide
+
+        async def delayed(content, questions, purpose):
+            if purpose == "说完没有":
+                finishing.set()
+                await release.wait()
+            elif purpose == "语音输入检查":
+                checking.set()
+            return await decide(content, questions, purpose)
+
+        rig.app.models.decide = delayed
+        rig.answers["finished"] = 1
+        rig.heard = ("明天去。", "")
+        part = {"type": "audio", "from": "mic", "utterance": "u", "more": True, "paused": True}
+        await rig.from_(pc, part | {"id": "a"}, b"first")
+        assert checking.is_set() and finishing.is_set()
+        at = rig.clock.now() - pc.offset + .2
+        await rig.face.receive(pc, {"type": "speaking", "utterance": "u", "at": at}, ())
+        assert rig.face.hearing.speaking[pc.id] == at + pc.offset
+        assert not socket.take("ack") and not socket.take("heard")
+        release.set()
+        await settle()
+        assert not rig.app.store.items(["a"]) and rig.face.continued[pc.id]
+        await rig.clock.advance(3)
+        rig.answers["finished"] = 0
+        rig.heard = ("但是要等雨停。", "")
+        await rig.from_(pc, part | {"id": "b"}, b"second")
+        assert not rig.app.store.items(["b"])
+        rig.fake.requests.clear()
+        now = rig.clock.now() - pc.offset
+        await rig.from_(pc, {"type": "audio", "id": "tail", "from": "mic", "utterance": "u", "start": now - .05}, b"silence")
+        item, = rig.app.store.items(["tail"])
+        assert item.speech == "明天去。但是要等雨停。"
+        assert [p.read_bytes() for p in rig.face.sound_files("tail")] == [b"first", b"second"]
+        assert not rig.face.continued
+        assert not any("response_format" in r for r in rig.fake.requests)
+        await rig.stop()
+    run(scenario)
+
+
+def test_停顿时断线丢了收尾前半截接到重连后的话里(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        rig.answers["finished"] = 0
+        rig.heard = ("我明天", "")
+        part = {"type": "audio", "from": "mic", "more": True, "paused": True}
+        await rig.from_(pc, part | {"id": "a", "utterance": "u"}, b"first")
+        pc, socket = await rig.join()
+        rig.answers["finished"] = 1
+        rig.heard = ("要早起。", "")
+        await rig.from_(pc, part | {"id": "b", "utterance": "v"}, b"second")
+        assert rig.app.store.items(["b"])[0].speech == "我明天要早起。"
+        assert rig.face.continued == {pc.id: []}
+        await rig.stop()
+    run(scenario)
+
+
+def test_提前交付后同条里再说是新消息长段附图各留各的(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        pc, socket = await rig.join()
+        await rig.go()
+        rig.answers["finished"] = 1
+        part = {"type": "audio", "from": "mic", "utterance": "u", "more": True, "paused": True, "picture": True}
+        rig.heard = ("我回来了。", "")
+        await rig.from_(pc, part | {"id": "a"}, b"first", WEBP)
+        assert rig.app.store.items(["a"])[0].speech == "我回来了。"
+        assert rig.face.continued == {pc.id: []}
+        rig.heard = ("还有一件事", "")
+        long_part = {k: v for k, v in part.items() if k != "paused"}
+        await rig.from_(pc, long_part | {"id": "b"}, b"long", WEBP)
+        assert not rig.app.store.items(["b"])
+        rig.heard = ("明天带上伞。", "")
+        await rig.from_(pc, part | {"id": "c"}, b"last", WEBP)
+        item, = rig.app.store.items(["c"])
+        assert item.speech == "还有一件事明天带上伞。" and len(item.images) == 2
+        assert [p.read_bytes() for p in rig.face.sound_files("c")] == [b"long", b"last"]
+        assert socket.take("heard") == [
+            {"type": "heard", "id": "a", "text": "我回来了。"},
+            {"type": "heard", "id": "b", "text": "还有一件事"},
+            {"type": "heard", "id": "c", "text": "明天带上伞。", "join": True}]
+        assert rig.face.continued == {pc.id: []}
+        rig.face.vision.reset(pc)
+        rig.face.hearing.forget_parts(pc.id)
+        assert not rig.face.continued and all((rig.app.files / p).exists() for p in item.images)
+        await rig.stop()
+    run(scenario)
+
+
+@pytest.mark.parametrize("directed", [True, False])
+def test_手机半句话先留着整句判断交给她或归到周围(tmp_path, directed):
+    async def scenario():
+        rig = Rig(tmp_path)
+        await rig.start()
+        phone, socket = await rig.join("phone", "phone")
+        await rig.go(phone.name)
+        whole = "电视里的那句你听清了吗"
+        checked = []
+
+        def decide(content, questions):
+            if "her" in questions:
+                checked.append(content[0]["text"])
+            return {k: int(k == "finished" or k == "her" and directed and whole in str(content)) for k in questions}
+
+        rig.fake.decide = decide
+        part = {"type": "audio", "from": "mic", "utterance": "u", "more": True, "paused": True, "picture": True}
+        rig.heard = ("电视里的那句", "")
+        await rig.from_(phone, part | {"id": "a"}, b"first", WEBP)
+        assert rig.face.continued[phone.id] and not rig.app.store.items(["a"])
+        assert await rig.face.hearing.unfinished() == ""
+        assert socket.take("heard") == [{"type": "heard", "id": "a", "text": ""}]
+        rig.heard = ("你听清了吗", "")
+        await rig.from_(phone, part | {"id": "b"}, b"second", WEBP)
+        assert whole not in checked[0] and whole in checked[1]
+        assert socket.take("heard") == [{"type": "heard", "id": "b", "text": whole if directed else ""}]
+        if directed:
+            item, = rig.app.store.items(["b"])
+            assert item.speech == whole and item.directed
+            assert [p.read_bytes() for p in rig.face.sound_files("b")] == [b"first", b"second"]
+        else:
+            assert not rig.app.store.items(["b"]) and await rig.face.hearing.unfinished() == ""
+        now = rig.clock.now() - phone.offset
+        await rig.from_(phone, {"type": "audio", "id": "tail", "from": "mic", "utterance": "u", "start": now - .05}, b"silence")
+        if directed:
+            assert not rig.app.store.items(["tail"])
+        else:
+            item, = rig.app.store.items(["tail"])
+            assert item.place.id == "around" and not item.directed and whole in item.text
+            assert len(checked) == 2
+            assert [p.read_bytes() for p in rig.face.sound_files("tail")] == [b"first", b"second"]
+            assert not list(rig.app.files.glob("*.webp"))
         assert not rig.face.continued
         await rig.stop()
     run(scenario)

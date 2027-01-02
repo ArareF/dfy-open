@@ -99,7 +99,7 @@ def web(messages):
     if any(m["role"] == "tool" for m in messages):
         return called(("finish", {"text": "弄好了。", "state": "done"}))
     if "留言" in text_of(messages[1]).split("要办的：")[-1]:
-        return called(("browser__act", {"expect": "留下了：我也看见了。", "steps": json.dumps([
+        return called(("browser__act", {"sending": True, "expect": "留下了：我也看见了。", "steps": json.dumps([
             {"operation": "fill", "args": {"label": "留言", "text": "$原话"}}, {"operation": "click", "args": {"label": "写上"}}])}))
     return called(("browser__open", {"url": SITE, "last": True}))
 
@@ -133,7 +133,7 @@ async def think(messages):
 
 def decide(content, questions):
     leak = "秘密住址" in str(content[1:])
-    return {k: float(leak if k == "leak" else k in ("her", "important")) for k in questions}
+    return {k: float(leak if k.startswith("leak") else k in ("her", "important")) for k in questions}
 
 
 class Routed(Fake):
@@ -268,11 +268,10 @@ async def main():
             await phone.says("说给群里")
             stopped = await until("带出他私事的没发到群里", lambda: next((job for job in world.hands.ledger.recent("job", 5)
                 if job["want"] == "告诉群里" and job["state"] == "failed"), None))
-            assert any(i.text == stopped["result"] and not i.directed for i in world.app.store.pending())
+            await until("马上告诉她没发成", lambda: any(stopped["result"] in s for s in saw))
             assert len(qq_sent) == 2
 
             await phone.says("画一片叶子")
-            await until("下次说话时带上发送失败", lambda: any(stopped["result"] in s for s in saw))
             await until("画图那家接了活", lambda: paid)
             await die(world, task)
             print("· 画到一半，把她关了重开", flush=True)

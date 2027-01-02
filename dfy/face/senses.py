@@ -8,11 +8,12 @@ from PIL import Image
 
 from .. import config
 from ..seeing import HIDDEN, UNREADABLE, strike
-from ..things import Rejected, Unavailable
-from .sound import opus_seconds
+from ..things import Rejected, Unavailable, Unreadable
+from .sound import mp3, opus_seconds
 
-HEAR = """把这段声音写下来，回 JSON：{"words": "说了什么，照原话，日语写日语，中文写简体", "sound": "几个字：谁在出声、什么语气、背景里有什么"}
-只写这段录音里能听清的原话，不推测、不续写。没人说话或整段听不清，words 就空着。"""
+HEAR = """把这段声音写下来，回 JSON：{"words": "说了什么，照原话，日语写日语，中文写简体", "sound": "说话以外听得到的"}
+只写这段录音里能听清的原话，不推测、不续写。没人说话或整段听不清，words 就空着。
+sound 用几个字写听得到的笑声、叹气、哭腔、喊叫、响动，或者话是从视频、游戏里传出来的。嗓音、语气平不平、安不安静、键盘声和底噪都不写。一样都没有就空着。"""
 SCHEMA = {"type": "json_schema", "json_schema": {"name": "heard", "strict": True, "schema": {
     "type": "object", "properties": {"words": {"type": "string"}, "sound": {"type": "string"}},
     "required": ["words", "sound"], "additionalProperties": False}}}
@@ -21,6 +22,8 @@ IMPORTANT = ("第一张图是她上次看到的画面，第二张是现在的；
              "出现了新内容，值得她现在看", "只是同一个画面稍微动了一下")
 TO_HER = ("这些话是不是对她说的？平时只有他一个人在，他出声多半就是跟她说。电视视频里的、他跟别人打电话的、只有杂音的，不算。拿不准就算是。",
           "是对她说的", "不是对她说的")
+FINISHED = ("他在当面说话，说到这儿停了一下，字是语音转的，标点不可信。最后这句话的意思完整了吗？停在主语、连词、“就是”“这个”“然后”上，或者缺了后半截，都算不完整。",
+            "最后一句意思完整，可以接话", "最后一句缺后半截")
 
 
 def fits_recording(words, audio, seconds):
@@ -71,11 +74,16 @@ class Senses:
 
     async def hear(self, audio):
         """只给本段声音，避免把旧消息或屏幕里的字抄成原话。"""
-        parts = (HEAR, {"type": "audio", "data": audio})
         try:
-            got = await self._write("耳朵", config.EAR, *parts, response_format=SCHEMA)
-        except Unavailable:
-            got = await self._write("耳朵", config.HELIUM, *parts, response_format={"type": "json_object"})
+            got = await self._write("耳朵", config.EAR, HEAR, {"type": "audio", "data": audio}, response_format=SCHEMA)
+        except Unavailable as first:
+            try:
+                got = await self._write("耳朵", config.HELIUM, HEAR, {"type": "audio", "data": await mp3(audio), "format": "mp3"},
+                                        response_format={"type": "json_object"})
+            except Unreadable as second:
+                if isinstance(first, Unreadable):  # 两家都读不了，是这段录音坏了，不是断线
+                    raise Rejected from second
+                raise
         try:
             got = json.loads(got)
             return got["words"].strip(), got["sound"].strip()
@@ -93,7 +101,7 @@ class Senses:
         numbered = "\n".join(f"编号 {n}：{line}" for n, line in enumerate(lines))
         try:
             answer = await self.models.decide([{"type": "text", "text":
-                f"最近几句话：\n{self.recent()}\n\n刚听到的（{sound}）：\n{numbered}"}], questions, "语音输入检查" if direct else "是对她说的吗")
+                f"最近几句话：\n{self.recent()}\n\n刚听到的{f'（{sound}）' if sound else ''}：\n{numbered}"}], questions, "语音输入检查" if direct else "是对她说的吗")
         except (Unavailable, Rejected):
             clean = await strike(self.models, words)
             return True, clean if clean is not None else UNREADABLE
@@ -104,6 +112,14 @@ class Senses:
                 clean = UNREADABLE
         return direct or answer["her"] >= config.TO_HER, clean
 
+    async def finished(self, words):
+        try:
+            answer = await self.models.decide([{"type": "text", "text": f"当面，他：{words}"}],
+                                              {"finished": FINISHED}, "说完没有")
+        except (Unavailable, Rejected):
+            return False
+        return answer["finished"] > config.HEAR_FINISHED
+
     async def around(self, lines):
         return await self._write("写个大概", config.DEEPSEEK_CHEAP, "这是她周围刚才的声音：\n" + "\n".join(lines)
                                  + "\n\n用一两句短话写周围在响什么、大概多久。不抄原话。")
@@ -112,5 +128,6 @@ class Senses:
         """她主动要听的。before：上一遍写的，有就是要仔细听。"""
         ask = f"按时间写下来：几分几秒到几分几秒，谁在说、说了什么，有什么音乐和别的声音。照原话，拿不准写“听不清”。想听的是：{what}"
         if before:
-            return await self._write("仔细听", config.HELIUM, f"{ask}\n上一遍写的，不一定对：\n{before}", {"type": "audio", "data": audio})
+            return await self._write("仔细听", config.HELIUM, {"type": "audio", "data": await mp3(audio), "format": "mp3"},
+                                     f"{ask}\n上一遍写的，不一定对：\n{before}")
         return await self._write("听一遍", config.EAR, ask, {"type": "audio", "data": audio})

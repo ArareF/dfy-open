@@ -59,10 +59,8 @@ class Creative:
 
     def catalog(self, args):
         refs = []
-        if args.get("self"):
-            for name in config.CREATIVE_SELF_REFS:
-                path = Path(name)
-                refs.append(payload(path.read_bytes(), mimetypes.guess_type(path)[0]) | {"name": path.name})
+        if path := config.CREATIVE_SELF_REFS.get(args.get("self")):
+            refs.append(payload(path.read_bytes(), mimetypes.guess_type(path)[0]) | {"name": path.name})
         return {"providers": self.names, "refs": refs, "size": config.CREATIVE_IMAGE_SIZE,
                 "ratio": config.CREATIVE_RATIO, "video_seconds": config.CREATIVE_VIDEO_SECONDS,
                 "video_max": config.CREATIVE_VIDEO_MAX_SECONDS, "sound_seconds": config.CREATIVE_SOUND_SECONDS,

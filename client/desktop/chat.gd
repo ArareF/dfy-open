@@ -207,14 +207,30 @@ func capture(message: Dictionary) -> void:
 	buttons.mic.level = indicators.mic.level
 	match message.phase:
 		"recording": recording = true; failed = false
-		"waiting": hearing[message.id] = true; recording = false
+		"waiting": hearing[message.id] = message.utterance
 		"failed": failed = true; recording = false
 		"idle": recording = false
+		"stopped": hearing.clear(); recording = false; failed = false
 
 func heard(message: Dictionary) -> void:
+	var utterance: String = hearing.get(message.id, "")
 	hearing.erase(message.id)
 	if not private and not message.text.is_empty():
-		add_message(message.id, message.text, true)
+		if message.get("join", false) and not utterance.is_empty():
+			for i in range(rows.size() - 1, -1, -1):
+				var row: Dictionary = rows[i]
+				if row.get("utterance", "") == utterance:
+					row.words += message.text
+					row.label.text = row.words
+					_fit_words(row.label, c.bubble_width)
+					row.until = _now() + reading(row.words)
+					if row.fading:
+						row.fading = false
+						row.panel.reveal(true)
+					_scroll_live.call_deferred()
+					return
+		var row := add_message(message.id, message.text, true)
+		row.utterance = utterance
 
 func history_failed() -> void:
 	history_waiting = false

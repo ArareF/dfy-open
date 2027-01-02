@@ -153,6 +153,13 @@ class Seeing:
         return next(((id, name) for id, (_, name) in self.focused.items()
                      if sorted(name.split()) == words and self.looking(id)), ("", ""))
 
+    def chatting(self, label):
+        """她写的是不是哪个聊天窗口，写了软件、哪种，或者名字里的一截都算。"""
+        rows = self.store.db.execute("SELECT label FROM seeing_places").fetchall()
+        rooms = [parts for r in rows if len(parts := r["label"].split(maxsplit=2)) == 3 and parts[1] in CHAT]
+        return any(software in label or kind in label or any(word in name for word in label.split())
+                   for software, kind, name in rooms)
+
     # 来了东西
 
     def arrive(self, item):
@@ -432,14 +439,20 @@ class Seeing:
             self.poke()
         return items
 
+    async def _page(self, items):
+        """翻出来的这一页也给手看，照她看到的写，带编号。"""
+        given = await self._original(self.store.items([i.id for i in items]))
+        return "\n".join(g.notice or f"{g.item.id}｜{g.item.who}：{g.item.text}{'（图）' * len(g.item.images)}" for g in given)
+
     async def _open(self, call, args):
         if items := self.show(args["where"], job=call.id):
-            return Outcome("点开了。", seen=True, note=f"最近 {len(items)} 条，还有她没看过的，都摆在她眼前了。")
+            return Outcome("点开了。", seen=True,
+                           note=f"最近 {len(items)} 条，还有她没看过的，都摆在她眼前了：\n{await self._page(items)}")
         return Outcome("没找着那个窗口，没点开。", "failed")
 
     async def _older(self, call, args):
-        if self.show(args["where"], self.tops.get(args["where"], ""), call.id):
-            return Outcome("往上翻了。", seen=True)
+        if items := self.show(args["where"], self.tops.get(args["where"], ""), call.id):
+            return Outcome("往上翻了。", seen=True, note=await self._page(items))
         return Outcome("翻到头了。")
 
     async def _leave(self, call, args):

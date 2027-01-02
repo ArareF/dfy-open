@@ -1,6 +1,7 @@
 """电脑端的采集和传输进程。stdin 是控制 JSON；stdout 是长度头、JSON、二进制声音。"""
 import asyncio
 import contextlib
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,13 @@ import windows
 
 HERE = Path(__file__).resolve().parent
 C = json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+
+
+@dataclass
+class Pause:
+    # 和排队中的停顿段共用，编码时又开口也能在实际发出后补通知。
+    at: float = 0.0
+    sent: bool = False
 
 
 def emit(message, data=b""):
@@ -86,6 +94,8 @@ class Desktop:
                 if "id" in message:
                     self.outbox.ack(message["id"])
                 return
+            if message["type"] == "speaking" and (not self.allowed("mic") or message["utterance"] != self.utterance):
+                return
             if message["type"] == "picture" or picture:
                 if view == self.view and self.allowed("picture"):
                     message = message | {"view": view}
@@ -101,6 +111,7 @@ class Desktop:
                 await socket.send(picture)
             if screen is not None and (picture or message["type"] == "picture"):
                 self.seen_screen = screen
+            return True
 
     async def outgoing(self, message, audio=b"", picture=b"", screen=None):
         if self.settings["switches"]["private"] and message["type"] not in ("switches", "here"):
@@ -112,7 +123,7 @@ class Desktop:
             self.outbox.put(message, audio, picture)
         if self.connected:
             try:
-                await self.send(message, audio, picture, screen)
+                return await self.send(message, audio, picture, screen)
             except ConnectionClosed:
                 self.connected = False
         if message["type"] == "history" and not self.connected:
@@ -212,6 +223,8 @@ class Desktop:
             self.capture_epoch[kind] += 1
         if "mic" in kinds:
             self.utterance = ""
+            while not self.mic_segments.empty():
+                self.mic_segments.get_nowait()
 
     def accept_state(self, message):
         previous = self.state
@@ -319,24 +332,30 @@ class Desktop:
     async def send_mic(self):
         # 截屏、编码、网络等待不能堵住录音管道，否则播放期间的积压会在恢复收音后读出来。
         while True:
-            segment, epoch, more = await self.mic_segments.get()
+            segment, epoch, more, utterance, pause = await self.mic_segments.get()
             if epoch == self.capture_epoch["mic"] and self.allowed("mic"):
                 try:
                     start, end, raw = segment
-                    accepted = await asyncio.to_thread(self.speech.accepts, raw, self.echo.last_echo_at >= start)
+                    accepted = bool(raw) and await asyncio.to_thread(self.speech.accepts, raw, self.echo.last_echo_at >= start)
                     if epoch != self.capture_epoch["mic"] or not self.allowed("mic"):
                         continue
                     if not accepted:
-                        if not self.utterance or more:
-                            emit({"type": "capture", "phase": "idle"})
+                        if self.utterance != utterance or more:
                             continue
                         # 上一段已经发过 more。只用静音收尾，避免把被拒的声音发出去或丢掉前半句。
-                        tail = C["preroll"]
-                        segment = end - tail, end, bytes(round(C["rate"] * tail) * 2)
-                    await self.transmit_segment("mic", segment, epoch, more)
+                        segment = end, end, b""
+                    sent = await self.transmit_segment("mic", segment, epoch, more, utterance, pause is not None)
+                    if pause is not None and sent:
+                        pause.sent = True
+                        await self.speaking(utterance, pause, epoch)
                 except OSError as error:
                     emit({"type": "capture", "phase": "failed"})
                     emit({"type": "error", "text": "这段录音没能送出。", "detail": str(error)})
+
+    async def speaking(self, utterance, pause, epoch):
+        if pause.sent and pause.at and epoch == self.capture_epoch["mic"] and self.allowed("mic"):
+            at, pause.at = pause.at, 0.0
+            await self.outgoing({"type": "speaking", "utterance": utterance, "at": at})
 
     async def samples(self, stream, kind):
         size = C["block"] * 2 * (2 if kind == "mic" else 1)
@@ -358,7 +377,8 @@ class Desktop:
         mode = "mic_ref" if kind == "mic" else kind
         process = await asyncio.create_subprocess_exec(str(HERE / "native.exe"), mode, str(self.parent), str(C["rate"]),
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, creationflags=0x08000000)
-        cutter, epoch = Segmenter(C), self.capture_epoch[kind]
+        cutter, epoch = Segmenter(C, pause=kind == "mic"), self.capture_epoch[kind]
+        utterance, pause = "", None
         meter_at = 0.0
         try:
             async for pcm, end, blocked in self.samples(process.stdout, kind):
@@ -368,29 +388,35 @@ class Desktop:
                 if kind == "sound" and self.blocked_sound:
                     cutter = Segmenter(C)
                     continue
-                if blocked and cutter.parts:
+                active = bool(cutter.parts) or cutter.continuing
+                if blocked and active:
                     # 她开口时结束上一句，避免把播放前后的两次说话接起来。
                     segment = cutter.finish()
-                    if segment:
-                        self.mic_segments.put_nowait((segment, epoch, False))
-                    else:
-                        emit({"type": "capture", "phase": "idle"})
-                if blocked:
+                    began = False
+                else:
                     # 保持分段时钟，让他之前说的半句正常收尾，回声也进不了预录。
-                    pcm = bytes(len(pcm))
-                active = bool(cutter.parts)
-                began, segment = cutter.feed(pcm, end)
-                if active and not cutter.parts and not segment and kind == "mic":
+                    began, segment = cutter.feed(bytes(len(pcm)) if blocked else pcm, end)
+                if kind == "mic" and (active and not cutter.parts and not cutter.continuing or segment and cutter.paused):
                     emit({"type": "capture", "phase": "idle"})
                 if began and kind == "mic":
+                    if not utterance:
+                        utterance = uuid4().hex
                     emit({"type": "capture", "phase": "recording"})
+                    if pause is not None:
+                        pause.at = end - len(pcm) / (2 * C["rate"])
+                        await self.speaking(utterance, pause, epoch)
+                        pause = None
                 if kind == "mic" and cutter.parts and time.monotonic() >= meter_at:
                     meter_at = time.monotonic() + C["meter_period"]
                     emit({"type": "capture", "phase": "level", "level": min(1.0, cutter.level / C["meter_peak"])})
                 if segment and kind == "mic":
-                    self.mic_segments.put_nowait((segment, epoch, cutter.more))
+                    if cutter.paused:
+                        pause = Pause()
+                    self.mic_segments.put_nowait((segment, epoch, cutter.more, utterance, pause if cutter.paused else None))
                 elif segment:
                     await self.transmit_segment(kind, segment, epoch, cutter.more)
+                if not cutter.parts and not cutter.continuing:
+                    utterance, pause = "", None
         except asyncio.CancelledError:
             if kind == "sound" and cutter.parts and not self.stop.is_set() and self.allowed(kind) and epoch == self.capture_epoch[kind]:
                 tail = cutter.finish()
@@ -403,18 +429,26 @@ class Desktop:
             raise OSError("录音设备没有继续交数据") from error
         finally:
             if kind == "mic":
+                if utterance and self.allowed(kind) and epoch == self.capture_epoch[kind]:
+                    tail = cutter.finish()
+                    if tail:
+                        self.mic_segments.put_nowait((tail, epoch, False, utterance, None))
                 self.echo.reset()
                 emit({"type": "capture", "phase": "idle"})
             if process.returncode is None:
                 process.kill()
             await process.wait()
 
-    async def transmit_segment(self, kind, segment, epoch, more=False):
+    async def transmit_segment(self, kind, segment, epoch, more=False, utterance="", paused=False):
         start, end, raw = segment
+        silent = kind == "mic" and not raw
+        if silent:
+            start = end - C["mic_tail"]
+            raw = bytes(round(C["rate"] * C["mic_tail"]) * 2)
         audio = await self.opus(raw)
         picture = b""
         screen = None
-        if kind == "mic" and self.allowed("picture"):
+        if kind == "mic" and not silent and self.allowed("picture"):
             with contextlib.suppress(OSError):  # 截不到图，话还是要送到
                 image, screen = await self.snapshot()
                 picture = self.pictures.encode(image)
@@ -423,12 +457,15 @@ class Desktop:
         message = {"type": "audio", "from": kind, "start": start, "end": end, "picture": bool(picture)}
         if kind == "mic":
             message["id"] = uuid4().hex
-            message["utterance"] = self.utterance or message["id"]
+            message["utterance"] = utterance
             self.utterance = message["utterance"] if more else ""
             if more:
                 message["more"] = True
-            emit({"type": "capture", "phase": "waiting", "id": message["id"]})
-        await self.outgoing(message, audio, picture, screen)
+            if paused:
+                message["paused"] = True
+            if not silent:
+                emit({"type": "capture", "phase": "waiting", "id": message["id"], "utterance": utterance})
+        return await self.outgoing(message, audio, picture, screen)
 
     async def ears(self, kind):
         """该录就录着。录不了就说一声，隔几秒再试，比如他换了耳机。"""
@@ -518,11 +555,11 @@ class Desktop:
             await asyncio.sleep(C["poll"])
 
     def drop_mic(self):
+        self.reset_capture(("mic",))
         for pending, _, _ in self.outbox.items():
             if pending.get("from") == "mic":
                 self.outbox.ack(pending["id"])
-                emit({"type": "heard", "id": pending["id"], "text": ""})
-        self.utterance = ""
+        emit({"type": "capture", "phase": "stopped"})
 
     async def configure(self, settings):
         settings["blocked"] = [windows.normal(name) for name in settings["blocked"] if name.strip()]

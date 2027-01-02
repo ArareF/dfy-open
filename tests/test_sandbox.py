@@ -56,7 +56,7 @@ class Rig:
         files = root / "files"
         files.mkdir()
         self.fake = Fake(self.think, lambda parts, questions: {
-            key: .9 if key == "leak" and "秘密住址" in str(parts[1:]) else .1 for key in questions})
+            key: .9 if key.startswith("leak") and "秘密住址" in str(parts[1:]) else .1 for key in questions})
         self.models = Models(self.clock, self.store.record_call, KEYS, files, self.fake.transport)
         self.pictures = Pictures(self.store, files, self.clock)
         self.hands = Hands(self.store, self.clock, self.models, None)
@@ -332,14 +332,18 @@ def test_出口要口令登录掉了叫他来好了就撤(tmp_path):
                 assert got["state"] == "question" and r.asks
                 await ask("release", page=got["page"])
                 assert got["page"] in browser.pages
+                reading = (await ask("open", url=url + "/"))["page"]
                 await browser.pages[got["page"]].goto(url + "/")
-                await browser.close()
+                # 更新时她的程序是直接停掉的，来不及关页
                 browser = Browser(browser.context, browser.gate, browser.pictures, browser.asks, url, r.store)
                 r.exit.browser = browser
                 await browser.restore()
-                assert got["page"] in browser.pages
+                assert set(browser.pages) == {got["page"], reading}
                 await browser.waiting()
-                assert not browser.pages and not r.asks
+                assert set(browser.pages) == {reading} and not r.asks
+                assert "来留句话" in (await ask("read", page=reading))["text"]
+                await ask("close", page=reading)
+                assert not browser.pages and not r.store.get("browser_opened", None)
                 got = await ask("open", url=url + "/lock")
                 await ask("close", page=got["page"])
                 assert not browser.pages
@@ -409,7 +413,7 @@ def test_上网整趟另开一段办完只带回停在的那一页(tmp_path):
             return run
         tools = [Tool("x__open", "打开", {"url": "网址"}, step("open", "第一页"), ("url",)),
                  Tool("x__next", "往下翻", {}, step("next", "第二页", images=("二.webp",))),
-                 Tool("x__act", "点", {"text": "字"}, step("act", "发好了"), sends=True)]
+                 Tool("x__act", "点", {"text": "字", "sending": {"type": "boolean"}}, step("act", "发好了"), sends=True)]
         site = Errand(r.hands, r.store, {}, "x", "推特", tools).tool()
         r.hands.register(site)
         r.hands.queue.start()
@@ -445,6 +449,9 @@ def test_上网整趟另开一段办完只带回停在的那一页(tmp_path):
         await asyncio.sleep(.05)
         assert await r.hands.queue.cancel(job) == "停下了。" and not r.hands.queue.jobs
         r.fake.think = lambda messages: asyncio.sleep(0, steps.pop(0))
+        # 只按了播放的，拿不准也是没办成，不说可能发出去了
+        steps[:] = [called(("x__act", {"sending": False})), called(("finish", {"text": "看着看着停了。", "state": "uncertain"}))]
+        assert (await site.run(inner, {"what": "看视频"})).state == "failed"
         # 只是看的断了线，就是没看成，不留个说不准的在清单上
         broken.append(True)
         steps[:] = [called(("x__open", {"url": "a"}))]

@@ -24,11 +24,13 @@ BROKEN, BROKE, FIXED = "开着但坏了", "他的{name}开着，但好像坏了�
 
 class Face:
     def __init__(self, store, clock, models, pictures, him, *, voice, private, stroke, status, asleep=lambda: False, knock=None,
-                 his=lambda: (), play=lambda: {"fun": [], "works": []}):
+                 his=lambda: (), chatting=lambda where: False, play=lambda: {"fun": [], "works": []}):
         """him：他的名字。voice(字, 语气) → Ogg Vorbis。private(整段) → Permission。stroke(摸了几秒) → 身上的感觉。
-        status() → doing、feeling、spent、asks。asleep() → 睡着没。his() → 跟他的私聊是哪几个窗口，翻以前聊的要用。"""
+        status() → doing、feeling、spent、asks。asleep() → 睡着没。his() → 跟他的私聊是哪几个窗口，翻以前聊的要用。
+        chatting(她写的窗口) → 是不是聊天窗口。"""
         self.store, self.clock, self.models, self.pictures, self.him = store, clock, models, pictures, him
         self.stroke, self.status, self.asleep, self.his = stroke, status, asleep, his
+        self.chatting = chatting
         self.play = play  # play()：内存里的娱乐、作品集两张单子
         self.senses = Senses(models, self.recent)
         self.mouth = Mouth(self, voice, private)
@@ -308,9 +310,10 @@ class Face:
         return Outcome(f"当前关注档位是「{self.cadence}」。", seen=True)
 
     async def typed(self, delivery):
-        """窗口写的是当面，或者他的哪台设备，就是当面说话。别的照常打字。"""
+        """写的是聊天窗口才打字，别的都是当面说话：「当面」、设备名、「电脑那边」，怎么写都算。"""
+        where = delivery.action.where
         face = {FACE.label} | {d.name for d in self.devices.values()}
-        return await (self.mouth.accept if delivery.action.where in face else self.type)(delivery)
+        return await (self.type if where not in face and self.chatting(where) else self.mouth.accept)(delivery)
 
     # 他那边来的
 
@@ -373,6 +376,8 @@ class Face:
         elif kind == "audio":
             self.vision.update_lens(device, message)
             return await self.hearing.receive(device, message, data)
+        elif kind == "speaking":
+            self.hearing.speaking[device.id] = at
         elif kind == "started":
             device.started = message["say"]
         elif kind == "played":

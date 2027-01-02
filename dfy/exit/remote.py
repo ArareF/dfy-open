@@ -114,7 +114,7 @@ class Remote:
             words, sound = await self.hear(await opus((await self._get("/file/" + path)).content))
         except Unavailable:
             return "（声音没听清）"
-        return f"（{sound}）{words}"
+        return f"（{sound}）{words}" if sound else words or "（声音没听清）"
 
     async def _news(self):
         """隔一阵自己去看一眼的那些，有新的才说。"""

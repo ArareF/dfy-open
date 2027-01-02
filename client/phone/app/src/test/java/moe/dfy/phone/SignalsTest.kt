@@ -83,7 +83,7 @@ class SignalsTest {
 
     @Test fun `保留轻声句首停三秒才切段`() {
         val slices = mutableListOf<AudioSlice>()
-        val segmenter = Segmenter(slices::add)
+        val segmenter = Segmenter(emit = slices::add)
         repeat(100) { segmenter.feed(ShortArray(320), it * .02) }
         assertTrue(slices.isEmpty())
         repeat(20) { segmenter.feed(ShortArray(320) { 2000 }, 2.0 + it * .02) }
@@ -96,9 +96,118 @@ class SignalsTest {
         assertFalse(slices.single().more)
     }
 
+    @Test fun `自动收音停顿先发恢复立即通知三秒收尾而内放和按住不提前切`() {
+        val slices = mutableListOf<AudioSlice>()
+        val resumes = mutableListOf<Pair<String, Double>>()
+        val mic = Segmenter(resumed = { utterance, at -> resumes.add(utterance to at) }, emit = slices::add)
+        val sounds = mutableListOf<AudioSlice>()
+        val sound = Segmenter(emit = sounds::add)
+        val talks = mutableListOf<AudioSlice>()
+        val talk = Segmenter(emit = talks::add)
+        var tick = 0
+        fun feed(frames: Int, active: Boolean) = repeat(frames) {
+            val pcm = ShortArray(PhoneConfig.AUDIO_FRAME) { if (active) 2000 else 0 }
+            val at = tick++ * .02
+            mic.feed(pcm, at)
+            sound.feed(pcm, at)
+            talk.feed(pcm, at, true)
+        }
+        feed(50, false)
+        feed(30, true)
+        feed(39, false)
+        assertTrue(slices.isEmpty())
+        feed(1, false)
+        assertEquals(1, slices.size)
+        assertEquals(.7, slices[0].start, .0001)
+        assertEquals(1.9, slices[0].end, .0001)
+        assertTrue(slices[0].more && slices[0].paused)
+        val utterance = slices[0].utterance
+        assertTrue(utterance.isNotEmpty())
+        assertTrue(sounds.isEmpty() && talks.isEmpty())
+        feed(40, false)
+        feed(1, true)
+        assertEquals(listOf(utterance to 3.2), resumes)
+        assertEquals(1, slices.size)
+        feed(24, true)
+        feed(40, false)
+        assertEquals(1, resumes.size)
+        assertEquals(2, slices.size)
+        assertEquals(2.9, slices[1].start, .0001)
+        assertEquals(4.0, slices[1].end, .0001)
+        assertTrue(slices[1].more && slices[1].paused)
+        feed(109, false)
+        assertEquals(2, slices.size)
+        feed(1, false)
+        assertEquals(3, slices.size)
+        val close = slices.last()
+        assertEquals(6.64, close.start, .0001)
+        assertEquals(6.7, close.end, .0001)
+        assertTrue(close.closing && close.pcm.all { it == 0.toShort() })
+        assertTrue(close.pcm.size >= PhoneConfig.AUDIO_FRAME && close.end - close.start < .1)
+        assertFalse(close.more || close.paused)
+        assertTrue(slices.all { it.utterance == utterance })
+        assertEquals(.7, sounds.single().start, .0001)
+        assertEquals(4.0, sounds.single().end, .0001)
+        assertFalse(sounds.single().more || sounds.single().paused)
+        assertTrue(talks.isEmpty())
+        talk.flush(manual = true)
+        assertEquals(0.0, talks.single().start, .0001)
+        assertEquals(6.7, talks.single().end, .0001)
+        assertFalse(talks.single().more || talks.single().paused)
+    }
+
+    @Test fun `短音攒够才提前切丢弃停顿和续说都清掉旧话语`() {
+        val slices = mutableListOf<AudioSlice>()
+        val resumes = mutableListOf<Pair<String, Double>>()
+        val mic = Segmenter(resumed = { utterance, at -> resumes.add(utterance to at) }, emit = slices::add)
+        var tick = 0
+        fun feed(frames: Int, active: Boolean) = repeat(frames) {
+            mic.feed(ShortArray(PhoneConfig.AUDIO_FRAME) { if (active) 2000 else 0 }, tick++ * .02)
+        }
+        feed(10, true)
+        feed(40, false)
+        assertTrue(slices.isEmpty())
+        feed(10, true)
+        feed(40, false)
+        assertEquals(1, slices.size)
+        val first = slices.single().utterance
+        feed(10, true)
+        feed(40, false)
+        assertEquals(1, slices.size)
+        feed(110, false)
+        assertEquals(2, slices.size)
+        assertEquals(first, slices.last().utterance)
+        assertEquals(1.7, slices.last().start, .0001)
+        assertEquals(2.5, slices.last().end, .0001)
+        assertFalse(slices.last().more || slices.last().paused || slices.last().closing)
+        feed(20, true)
+        feed(40, false)
+        assertNotEquals(first, slices.last().utterance)
+        val discarded = slices.last().utterance
+        mic.discard()
+        feed(150, false)
+        assertEquals(3, slices.size)
+        feed(20, true)
+        feed(40, false)
+        assertEquals(1, resumes.size)
+        assertNotEquals(discarded, slices.last().utterance)
+        feed(1, true)
+        assertEquals(2, resumes.size)
+        mic.discard()
+        val nextStart = tick * .02
+        feed(20, true)
+        feed(150, false)
+        assertEquals(6, slices.size)
+        assertNotEquals(slices[3].utterance, slices[4].utterance)
+        assertEquals(nextStart, slices[4].start, .0001)
+        assertEquals(slices[4].utterance, slices[5].utterance)
+        assertTrue(slices.last().closing)
+        assertEquals(2, resumes.size)
+    }
+
     @Test fun `长声音二十秒切开松手发剩下的`() {
         val slices = mutableListOf<AudioSlice>()
-        val segmenter = Segmenter(slices::add)
+        val segmenter = Segmenter(emit = slices::add)
         repeat(1005) { segmenter.feed(ShortArray(320) { 2000 }, it * .02) }
         assertEquals(1, slices.size)
         assertEquals(320000, slices.single().pcm.size)
@@ -110,9 +219,28 @@ class SignalsTest {
         assertFalse(slices.last().more)
     }
 
+    @Test fun `自动收音最长切段不标停顿跨上限仍从最后发声算三秒`() {
+        val slices = mutableListOf<AudioSlice>()
+        val mic = Segmenter(resumed = { _, _ -> fail("最长切段不通知续说") }, emit = slices::add)
+        repeat(980) { mic.feed(ShortArray(320) { 2000 }, it * .02) }
+        repeat(20) { mic.feed(ShortArray(320), 19.6 + it * .02) }
+        assertEquals(1, slices.size)
+        assertTrue(slices.single().more)
+        assertFalse(slices.single().paused)
+        assertEquals(20.0, slices.single().end, .0001)
+        repeat(129) { mic.feed(ShortArray(320), 20.0 + it * .02) }
+        assertEquals(1, slices.size)
+        mic.feed(ShortArray(320), 22.58)
+        assertEquals(2, slices.size)
+        assertEquals(20.0, slices.last().start, .0001)
+        assertEquals(20.3, slices.last().end, .0001)
+        assertEquals(slices.first().utterance, slices.last().utterance)
+        assertFalse(slices.last().more || slices.last().paused)
+    }
+
     @Test fun `隐私丢掉未完成片段不会在下次混入`() {
         val slices = mutableListOf<AudioSlice>()
-        val segmenter = Segmenter(slices::add)
+        val segmenter = Segmenter(emit = slices::add)
         segmenter.feed(ShortArray(320) { 2000 }, 0.0)
         segmenter.discard()
         repeat(20) { segmenter.feed(ShortArray(320) { 3000 }, 1.0 + it * .02) }
@@ -123,7 +251,7 @@ class SignalsTest {
 
     @Test fun `短促响动不发上限后静音仍送结束段`() {
         val slices = mutableListOf<AudioSlice>()
-        val segmenter = Segmenter(slices::add)
+        val segmenter = Segmenter(emit = slices::add)
         segmenter.feed(ShortArray(320) { 2000 }, 0.0)
         repeat(150) { segmenter.feed(ShortArray(320), .02 + it * .02) }
         assertTrue(slices.isEmpty())

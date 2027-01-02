@@ -167,7 +167,7 @@ class Rig:
         self.clock = FakeClock(2000)
         self.private_calls, self.notes, self.heard = [], [], []
         self.fake = Fake(self.think, lambda content, questions: {
-            key: float("秘密" in str(content[1:])) if key == "leak" else 0 for key in questions})
+            key: float("秘密" in str(content[1:])) if key.startswith("leak") else 0 for key in questions})
         (root / "soul").mkdir()
         self.app = Wiring(root, root / "soul", self.clock, KEYS, {}, lambda: 86400, None, self.fake.transport)
         self.hands = Hands(self.app.store, self.clock, self.app.models, None)
@@ -192,7 +192,7 @@ class Rig:
     async def think(self, messages):
         return act()
 
-    async def private(self, text, images=()):
+    async def private(self, text, images=(), before=""):
         self.private_calls.append((text, images))
         return await check_privacy(self.app.models, [{"type": "text", "text": text},
             *({"type": "image", "file": f} for f in images)], ["他的秘密"])
@@ -327,6 +327,9 @@ def test_出口查群和别人私聊本人免查附件查不了不发(tmp_path):
         assert not r.private_calls
         with pytest.raises(Refused):
             await r.chat.words("discord:31", "天气好\n秘密", "b")
+        r.private_calls.pop()
+        withheld = await r.chat.send_words(Call("w", "", "秘密", {}, {}), {"where": "discord:31", "text": "秘密"})
+        assert withheld.state == "failed" and withheld.urgent  # 马上告诉她，好换个说法
         other = r.client.channels[32] = Channel(r.client, 32)
         other.recipient = NS(id=8, display_name="小禾")
         r.dc.room(other)
@@ -593,8 +596,12 @@ def test_先问过他的他点头了才做(tmp_path):
     asyncio.run(scenario())
 
 
-def test_qq官方转字补收失败与聊天语音仔细听(tmp_path):
+def test_qq官方转字补收失败与聊天语音仔细听(tmp_path, monkeypatch):
+    async def same(audio):
+        return audio
+
     async def scenario():
+        monkeypatch.setattr("dfy.face.senses.mp3", same)
         from dfy.world import World
         r = Rig(tmp_path)
         await r.start()
@@ -625,7 +632,7 @@ def test_qq官方转字补收失败与聊天语音仔细听(tmp_path):
         await qq.message(qq_message(-4) | {"message": [{"type": "forward", "data": {"id": "outer"}}]})
         items = world.store.items([f"qq:group:20/{n}" for n in (-1, -2, -3, -4)])
         assert items[0].text == "（语音）おかえり"
-        assert [i.text for i in items[1:3]] == ["（发了一段语音，没转出字）"] * 2
+        assert [i.text for i in items[1:3]] == ["（一段语音）"] * 2
         assert items[3].text.count("（一段语音）") == 2
         assert not r.heard
         transcribed = [p["params"]["message_id"] for p in r.socket.calls if p["action"] == "fetch_ptt_text"]
@@ -638,6 +645,15 @@ def test_qq官方转字补收失败与聊天语音仔细听(tmp_path):
         world.chat.media.http = httpx.AsyncClient(transport=r.http)
         dc = Discord(world.chat, "fake", "7", r.client)
         world.chat.add(dc)
+        # QQ 没转出字的，点开时才让耳朵听；听过的不再听
+        await world.chat.prepare(items)
+        assert len(r.heard) == 4
+        items = world.store.items([i.id for i in items])
+        assert items[0].text == "（语音）おかえり" and items[1].text == "（耳朵听到：轻轻地说）おかえり"
+        assert items[1].speech == "おかえり" and items[3].text.count("耳朵听到") == 2
+        await world.chat.prepare(items)
+        assert len(r.heard) == 4
+        r.heard.clear()
         attachment = NS(content_type="audio/ogg", url="https://cdn.discordapp.com/voice.ogg", filename="voice.ogg")
         message = dc_message(r.client, 5, attachments=[attachment])
         message.message_snapshots = [NS(content="转来的", attachments=[attachment])]
@@ -813,6 +829,11 @@ def test_在qq窗口点完一件事每步看图先查私事(tmp_path, monkeypatc
         r.fake.think = checking
         before = len(moves)
         assert (await window.look(Call("one", "接龙做好了吗", "", {}, {}), {})).state == "uncertain"
+        # 点了半天没按过发送的，是没办完；按过的才是说不准
+        for sending, state in (("", "failed"), ("参加", "uncertain")):
+            steps.extend([called(("window", {"operation": "click", "args": {"x": 100, "y": 100, "sending": sending}})), say("好了")])
+            assert (await window.run(Call("half", "签到", "", {}, {}), {})).state == state
+        before = len(moves) - 1
         assert [m[0] for m in moves[before:]] == ["ffmpeg"]
         await window.close()
         await asyncio.to_thread(server.shutdown)
@@ -872,7 +893,7 @@ def test_qq空间翻页评论带图与相册接口(tmp_path):
         assert publish["images"][0].startswith("base64://") and any(images for _, images in r.private_calls)
         async def no_image(private, kind, value):
             from dfy.hands import Permission
-            return Permission(False, "图里带了私事。")
+            return Permission(False, "图里带了私事")
         check, r.chat.media.check = r.chat.media.check, no_image
         assert (await run("qq_publish", text="这张图", source="pic")).state == "failed"
         r.chat.media.check = check

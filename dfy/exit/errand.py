@@ -23,7 +23,7 @@ LAST = {"last": {"type": "boolean", "description": "做完这一步就办完了�
 
 class Errand:
     def __init__(self, hands, store, trips, name, label, tools):
-        """trips：哪一趟 → 动过手没有、正在做的那一步。叫停时要用。"""
+        """trips：哪一趟 → 发过东西没有、正在做的那一步。叫停时要用。"""
         self.hands, self.store, self.trips, self.name, self.label = hands, store, trips, name, label
         self.tools = {t.name: t for t in tools}
 
@@ -87,7 +87,8 @@ class Errand:
             if trip["sent"]:
                 raise
             return Outcome(f"{self.label}那边半路断了，没办成。", "failed", works=tuple(works))
-        return replace(page, text="\n".join(filter(None, (f"在{self.label}上做到一半停下了。", page.text))),
+        end = f"又去{self.label}看了一眼，还是拿不准刚才那下成没成。" if looking else f"在{self.label}上做到一半停下了。"
+        return replace(page, text="\n".join(filter(None, (end, page.text))),
                        state="uncertain" if trip["sent"] else "failed", works=tuple(works))
 
     def _task(self, call, args, looking):
@@ -112,7 +113,8 @@ class Errand:
 
     async def _step(self, call, tool, values, trip):
         step = Call(uuid4().hex, call.want, call.text, call.items, call.works)
-        trip["step"], trip["sent"] = (tool, step), trip["sent"] or tool.sends
+        # 按播放、翻页这些没发出去什么，手填 sending=false
+        trip["step"], trip["sent"] = (tool, step), trip["sent"] or tool.sends and values.get("sending", True)
         got = await tool.run(step, values)
         trip["step"] = None
         return await self.hands.queue.check(got) if got.outside else got

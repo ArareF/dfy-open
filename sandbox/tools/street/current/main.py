@@ -15,8 +15,11 @@ from PIL import Image
 from archive import Archive
 
 SETTLE, TRIES = .25, 32  # 等网页换到新地方：隔多久看一眼，最多看几眼
+LOOKS = 8  # 等街景说清四周通向哪儿，最多看几眼
 TURN = .6  # 转身要按住几秒，轻点一下不转
-MOVES = {"前进": "ArrowUp", "后退": "ArrowDown", "左转": "ArrowLeft", "右转": "ArrowRight"}
+TURNS = {"左转": "ArrowLeft", "右转": "ArrowRight"}
+WALKS = {"前进": (0, "前面没路了，{}还能走。"), "后退": (180, "后面没路了，{}还能走。")}
+MOVES = TURNS.keys() | WALKS.keys()
 POSITION = re.compile(r"/maps/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),-?\d+a,")
 PANO, HEADING = re.compile(r"!1s([^!]+)"), re.compile(r",([\d.]+)h,")
 
@@ -89,19 +92,12 @@ class Street:
             if not PANO.search(seen["cursor"]):
                 raise ValueError("那里没有街景，换个近一点的地方。")
             if viewpoint:  # 用坐标打开的，网址转好了画面也不出来，得照转好的再开一次
-                self.check(await self.browse("navigate", {"page": page, "url": self.level(seen["cursor"])}))
+                opened = self.check(await self.browse("navigate", {"page": page, "url": self.level(seen["cursor"])}))
             if action in ("move", "next"):
-                turning = direction in ("左转", "右转")
-                before = self.stand(seen["cursor"], turning)
-                self.check(await self.browse("press", {
-                    "page": page, "key": MOVES[direction], "canvas": 0, "hold": TURN if turning else 0}))
-                for _ in range(TRIES):
-                    await self.sleep(SETTLE)
-                    seen = await self.read(page)
-                    if self.stand(seen["cursor"], turning) != before:
-                        break
+                if direction in TURNS:
+                    await self.turn(page, direction, seen["cursor"])
                 else:
-                    raise ValueError("这一步没走成，街景还停在原处。")
+                    await self.walk(page, direction, seen["cursor"], opened)
             shot = self.check(await self.browse("screenshot", {"page": page, "still": True}))
             seen = await self.read(page)
             street, lat, lon = self.place(seen)
@@ -116,6 +112,56 @@ class Street:
             return self.archive.record(state, street, lat, lon, self.level(seen["cursor"]), output.getvalue())
         finally:
             await self.browse("release", {"page": page})
+
+    async def turn(self, page, direction, url):
+        self.check(await self.browse("press", {"page": page, "key": TURNS[direction], "canvas": 0, "hold": TURN}))
+        for _ in range(TRIES):
+            await self.sleep(SETTLE)
+            if self.heading((await self.read(page))["cursor"]) != self.heading(url):
+                return
+        raise ValueError("这一步没走成，街景还停在原处。")
+
+    async def walk(self, page, direction, url, got):
+        """照街景自己的清单挑路。往前走完脸朝着路，拐弯才接得上；后退脸不转。"""
+        behind, blocked = WALKS[direction]
+        facing = self.heading(url)
+        roads = await self.roads(page, PANO.search(url)[1], got)
+        if not roads:
+            raise ValueError("这里就一张照片，走不了。")
+        turned = [(road["angle"] - facing + 180) % 360 - 180 for road in roads]
+        off, road = min(((abs((t - behind + 180) % 360 - 180), road) for t, road in zip(turned, roads)), key=lambda x: x[0])
+        if off > 90:
+            open_sides = {self.side(t) for t in turned}
+            raise ValueError(blocked.format("和".join(s for s in ("前面", "左边", "右边", "身后") if s in open_sides)))
+        address = urlsplit(url)
+        face = facing if behind else road["angle"]
+        got = self.check(await self.browse("navigate", {"page": page, "url": (
+            f"{address.scheme}://{address.netloc}/maps/@{road['lat']},{road['lon']},3a,75y,{face:.2f}h,90t/"
+            f"data=!3m4!1e1!3m2!1s{road['id']}!2e{road['kind']}")}))
+        await self.roads(page, road["id"], got)  # 网址是自己拼的，清单换成了那边的，才算真到了
+
+    async def roads(self, page, pano, got):
+        """站的这张街景通向哪几张、各在什么方向。"""
+        for _ in range(LOOKS):
+            for packet in got.get("packets", ()):
+                if "/maps/photometa/v1" not in packet["url"]:
+                    continue
+                try:
+                    for scene in packet["body"][1]:
+                        if scene[1][1] == pano:
+                            node = scene[5][0]
+                            around = [(node[3][0][link[0]], link[1][3]) for link in node[6] or () if len(link) > 1]
+                            return [{"id": place[0][1], "kind": 0 if place[0][0] == 2 else place[0][0],
+                                     "lat": place[2][0][2], "lon": place[2][0][3], "angle": angle} for place, angle in around]
+                except (KeyError, IndexError, TypeError) as error:
+                    raise ValueError("这一步没走成，街景还停在原处。") from error
+            await self.sleep(SETTLE)
+            got = self.check(await self.browse("screen", {"page": page}))
+        raise ValueError("这一步没走成，街景还停在原处。")
+
+    @staticmethod
+    def side(turned):
+        return "前面" if abs(turned) <= 45 else "身后" if abs(turned) > 135 else "右边" if turned > 0 else "左边"
 
     @staticmethod
     def check(result):
@@ -138,10 +184,9 @@ class Street:
         return re.sub(r",-\d+a,", ",3a,", url)
 
     @staticmethod
-    def stand(url, turning):
-        """站在哪张街景上；转身就看朝哪边。网址别的地方会自己变，不算走。"""
-        found = (HEADING if turning else PANO).search(url)
-        return found[1] if found else ""
+    def heading(url):
+        found = HEADING.search(url)
+        return float(found[1]) if found else 0  # 朝正北时网址里不写
 
     @staticmethod
     def place(seen):

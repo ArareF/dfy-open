@@ -1,7 +1,7 @@
 """用 ffmpeg 压声音。"""
 import asyncio
 
-from ..things import Unavailable
+from ..things import Unreadable
 
 
 def duration(data):
@@ -32,19 +32,24 @@ def _samples(data):
     return samples
 
 
-async def _convert(data, *args):
-    process = await asyncio.create_subprocess_exec("ffmpeg", "-v", "error", "-i", "pipe:0", *args, "-f", "ogg", "pipe:1",
+async def _convert(data, *args, to="ogg"):
+    process = await asyncio.create_subprocess_exec("ffmpeg", "-v", "error", "-i", "pipe:0", *args, "-f", to, "pipe:1",
                                                    stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                                                    stderr=asyncio.subprocess.PIPE)
     out, error = await process.communicate(data)
     if process.returncode:
-        raise Unavailable(error.decode(errors="replace"))
+        raise Unreadable(error.decode(errors="replace"))
     return out
 
 
 async def vorbis(data):
     """给客户端放的。Godot 只认这个。"""
     return await _convert(data, "-c:a", "libvorbis", "-q:a", "4")
+
+
+async def mp3(data):
+    """Gemini 听的，它不收 ogg。"""
+    return await _convert(data, "-vn", "-c:a", "libmp3lame", "-b:a", "48k", to="mp3")
 
 
 async def music(data):

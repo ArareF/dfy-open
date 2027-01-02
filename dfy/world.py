@@ -46,6 +46,7 @@ class World:
         self.face = Face(self.store, clock, self.models, self.seeing.pictures, self.him,
                          voice=voice or Voice(env["VOICE_URL"]), private=self.private, stroke=self.stroke,
                          status=self.status, knock=self.body.knock, asleep=lambda: self.body.sleeping, his=lambda: self.chat.mine(),
+                         chatting=self.seeing.chatting,
                          play=lambda: self.pastimes.links() if self.exit else {"fun": [], "works": []})
         self.store.cleaned.append(self.face.clean_sounds)
 
@@ -141,12 +142,12 @@ class World:
     def recordings(self, source):
         return self.face.sound_files(source) + [file for kind, file in self.chat.media.attachments(source) if kind == "voice"]
 
-    async def private(self, text, images=()):
-        """要给外人看到的字和图，只对照私事.txt 查有没有带出他的私事。"""
+    async def private(self, text, images=(), before=""):
+        """要给外人看到的字和图，只对照私事.txt 查有没有带出他的私事。before：那个窗口里前面聊的。"""
         secrets = [line for line in self.secrets.read_text(encoding="utf-8").splitlines() if line.strip()] if self.secrets.exists() else []
         content = [*([{"type": "text", "text": text}] if text else []),
                    *({"type": "image", "file": f, "resolution": "low"} for f in images)]
-        return await check_privacy(self.models, content, secrets)
+        return await check_privacy(self.models, content, secrets, before)
 
     async def moved(self, spent):
         """记下这一轮在做什么，忙不忙由实际活动决定。"""

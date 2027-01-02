@@ -243,21 +243,31 @@ class SpeechDetector:
 
 
 class Segmenter:
-    def __init__(self, config):
+    def __init__(self, config, pause=False):
         self.c = config
+        self.pause = pause
         self.pre = deque(maxlen=round(config["preroll"] * config["rate"] / config["block"]))
         self.parts = []
         self.quiet = self.voiced = self.count = 0
         self.start = 0.0
+        self.end = 0.0
         self.more = False
         self.continuing = False
+        self.paused = False
 
     def feed(self, pcm, end):
+        self.end = end
         samples = array("h", pcm)
         self.level = math.sqrt(sum(v * v for v in samples) / len(samples)) / 32768
         loud = self.level >= self.c["volume"]
         duration = len(samples) / self.c["rate"]
-        began = loud and not self.parts and not self.continuing
+        began = loud and not self.parts and (not self.continuing or self.paused)
+        if self.paused:
+            if not loud:
+                self.pre.append(pcm)
+                self.quiet += len(samples)
+                return False, self.finish() if self.quiet >= round(self.c["quiet"] * self.c["rate"]) else ()
+            self.paused = False
         if not self.parts and (loud or self.continuing):
             self.parts = list(self.pre)
             self.count = sum(len(p) for p in self.pre) // 2
@@ -271,21 +281,32 @@ class Segmenter:
         self.count += len(samples)
         if loud:
             self.voiced += len(samples)
-        if self.quiet < round(self.c["quiet"] * self.c["rate"]) and self.count < self.c["segment"] * self.c["rate"]:
+        ended = self.quiet >= round(self.c["quiet"] * self.c["rate"])
+        full = self.count >= self.c["segment"] * self.c["rate"]
+        paused = (self.pause and not (ended or full)
+                  and self.quiet >= round(self.c["pause"] * self.c["rate"])
+                  and self.voiced >= self.c["min_voice"] * self.c["rate"])
+        if not (ended or full or paused):
             return began, ()
-        more = self.quiet < round(self.c["quiet"] * self.c["rate"])
-        segment = self.finish()
-        self.more = self.continuing = more and bool(segment)
+        quiet = self.quiet
+        if paused:
+            self.pre.extend(self.parts[-self.pre.maxlen:])
+        segment = self.finish(paused)
+        self.more = self.continuing = not ended and bool(segment)
+        self.paused = paused
+        if paused:
+            self.quiet = quiet
         return began, segment
 
-    def finish(self):
+    def finish(self, paused=False):
         raw = b"".join(self.parts)
-        if self.quiet >= round(self.c["quiet"] * self.c["rate"]):
+        if paused or self.quiet >= round(self.c["quiet"] * self.c["rate"]):
             raw = raw[:2 * (self.count - self.quiet + round(self.c["preroll"] * self.c["rate"]))]
         segment = ()
         if self.continuing or self.voiced >= self.c["rate"] * self.c["min_voice"]:
-            segment = self.start, self.start + len(raw) / (2 * self.c["rate"]), raw
+            segment = (self.end, self.end, b"") if self.pause and not raw else (self.start, self.start + len(raw) / (2 * self.c["rate"]), raw)
         self.voiced = self.count = 0
         self.parts, self.quiet = [], 0
         self.more = self.continuing = False
+        self.paused = False
         return segment

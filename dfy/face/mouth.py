@@ -167,7 +167,7 @@ class Mouth:
             if id not in self.saying:
                 return False
             if not permission.allowed:
-                self.stop(job_id, f"刚才那句没说出口，{permission.reason}")
+                self.stop(job_id, f"「{job['text']}」没说出口，{permission.reason}。")
                 return False
             job["checked"] = True
         if not self.face.available(device.id):
@@ -243,9 +243,13 @@ class Mouth:
                 self.deadlines.pop(f"{id}:{n}", None)
             job["parts"] = job["parts"][:end]
             self.saying[device.started][1]["more"] = False
-            self.face.tell("刚才没说完，剩下的「" + "".join(part[0] for part in tail) + "」没说出去。", False)
+            self._unsaid(tail)
             self._save()
             self.changed.set()
+
+    def _unsaid(self, parts):
+        if text := "".join(part[0] for part in parts):  # 只剩表情、动作的，话已经说完了
+            self.face.tell(f"刚才没说完，剩下的「{text}」没说出去。", False)
 
     def drop(self, device):
         """断线、隐私模式、离开面对面都在这里收掉剩下的话。"""
@@ -255,8 +259,10 @@ class Mouth:
 
     def stop(self, id, reason=""):
         job = self.jobs.pop(id)
-        text = "".join(part[0] for n, part in enumerate(job["parts"]) if n not in job["done"])
-        self.face.tell(reason or f"刚才没说完，剩下的「{text}」没说出去。", bool(reason))
+        if reason:
+            self.face.tell(reason, True)
+        else:
+            self._unsaid([part for n, part in enumerate(job["parts"]) if n not in job["done"]])
         for n in range(len(job["parts"])):
             self.saying.pop(f"{id}:{n}", None)
             self.deadlines.pop(f"{id}:{n}", None)

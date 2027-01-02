@@ -1,7 +1,7 @@
 """叫模型只走这里：想、看图、听写，还有问 Decision。每叫一次记一笔账。
 
 消息照 OpenAI 的样子写。图写成 {"type": "image", "file": 文件名}，发的时候才读进来；
-声音写成 {"type": "audio", "data": Ogg Opus 的字节}。
+声音写成 {"type": "audio", "data": Ogg Opus 的字节}，别的格式加上 "format"。
 """
 import asyncio
 import base64
@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from . import config
-from .things import Rejected, Unavailable
+from .things import Rejected, Unavailable, Unreadable
 
 
 GONE = {"type": "text", "text": "（图已经没了）"}
@@ -84,7 +84,7 @@ class Models:
                 raise Rejected
             if response.status_code != 200:
                 usage["stage"] = f"HTTP {response.status_code}"
-                raise Unavailable(f"HTTP {response.status_code}")
+                raise (Unreadable if response.status_code == 400 else Unavailable)(f"HTTP {response.status_code}")
             usage["stage"] = "response"
             data = response.json()
             usage |= self._spent(model, data["usage"], usage["at"])
@@ -146,7 +146,7 @@ class Models:
             return {"type": "image_url", "image_url": {"url": f"data:image/webp;base64,{data}"}} if data else GONE
         if part["type"] == "audio":
             return {"type": "input_audio", "input_audio": {"data": base64.b64encode(part["data"]).decode(),
-                                                           "format": "ogg"}}
+                                                           "format": part.get("format", "ogg")}}
         return part
 
     def _block(self, part):

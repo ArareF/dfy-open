@@ -13,6 +13,7 @@ from yt_dlp.utils import DownloadError
 
 from .. import config
 from ..things import Refused
+from .video_range import RangeRelay, direct
 
 
 def extract(url, cookies):
@@ -29,6 +30,7 @@ def extract(url, cookies):
         for stream in streams:
             stream["headers"] = dict(stream["http_headers"])
             stream["live"] = info.get("is_live", False)
+            stream["duration"] = info.get("duration")
             cookie = ydl.cookiejar.get_cookie_header(stream["url"])
             if cookie:
                 stream["headers"]["Cookie"] = cookie
@@ -93,39 +95,72 @@ async def segment(page, pictures, args, fetch=extract, command=run):
     try:
         async with asyncio.timeout(config.WEB_SECONDS):
             return await read_segment(page, pictures, args, cookies, fetch, command, start, length)
-    except (DownloadError, OSError, TimeoutError):
-        return {"state": "failed", "text": "这段视频没看成。"}
+    except (DownloadError, OSError, TimeoutError) as error:
+        detail = re.sub(r"https?://[^\s<>\"']+", lambda m: m[0].split("?", 1)[0].split("#", 1)[0], str(error))
+        detail = re.sub(r"(?im)^.*\b(?:cookie|authorization)\s*:.*$", "", detail)
+        for cookie in cookies:
+            if cookie["value"]:
+                detail = detail.replace(cookie["value"], "[已隐去]")
+        return {"state": "failed", "text": "这段视频没看成。",
+                "diagnostic": f"{type(error).__name__}: {detail}"}
+
+
+def timestamp(seconds):
+    minutes, seconds = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
 async def read_segment(page, pictures, args, cookies, fetch, command, start, length):
     streams, subtitles, barrage = await asyncio.to_thread(fetch, page.url, cookies)
+    duration = None if streams[0]["live"] else streams[0].get("duration")
+    if duration is not None:
+        start = min(start, duration)
+        length = min(length, duration - start)
+    position = start + length
+    ended = duration is not None and position >= duration
+    progress = ""
+    if duration is not None:
+        progress = f"看到结尾了，全长 {timestamp(duration)}。" if ended else f"看到 {timestamp(position)}，全长 {timestamp(duration)}。"
+    if not length:
+        return {"state": "done", "text": progress, "position": position, "ended": ended, "cursor": page.url}
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        inputs = []
-        for stream in streams:
-            headers = "".join(f"{k}: {v}\r\n" for k, v in stream["headers"].items())
-            if not stream["live"]:
-                inputs.extend(["-ss", str(start)])
-            inputs.extend(["-headers", headers, "-i", stream["url"]])
         clip = root / "clip.mkv"
         video = next(i for i, stream in enumerate(streams) if stream.get("vcodec") != "none")
         audio = next((i for i, stream in enumerate(streams) if stream.get("acodec") != "none"), -1)  # 有的没有声音
-        argv = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *inputs,
-                "-t", str(length), "-map", f"{video}:v:0", *(["-map", f"{audio}:a:0"] if audio >= 0 else []), "-c", "copy", str(clip)]
-        try:
-            await command(argv)
-        except OSError as error:
-            if not re.search(r"\b403\b", str(error)):
-                raise
-            await asyncio.sleep(3)
-            await command(argv)
+        async with RangeRelay(streams) as relay:
+            inputs = []
+            for stream, url in zip(streams, relay.urls):
+                if not stream["live"]:
+                    inputs.extend(["-ss", str(start)])
+                if not direct(stream):
+                    headers = "".join(f"{k}: {v}\r\n" for k, v in stream["headers"].items())
+                    inputs.extend(["-headers", headers])
+                inputs.extend(["-i", url])
+            argv = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", *inputs,
+                    "-t", str(length), "-map", f"{video}:v:0", *(["-map", f"{audio}:a:0"] if audio >= 0 else []), "-c", "copy", str(clip)]
+            for attempt in range(2):
+                relay.errors.clear()
+                try:
+                    try:
+                        await command(argv)
+                    except OSError:
+                        relay.check()
+                        raise
+                    relay.check()
+                    break
+                except OSError as error:
+                    if attempt or not re.search(r"\b403\b", str(error)):
+                        raise
+                    await asyncio.sleep(3)
         sheet = root / "frames.webp"
-        grid = f"fps={config.WEB_VIDEO_FRAMES / length},scale={config.WEB_FRAME_WIDTH}:{config.WEB_FRAME_HEIGHT}:force_original_aspect_ratio=decrease,pad={config.WEB_FRAME_WIDTH}:{config.WEB_FRAME_HEIGHT}:(ow-iw)/2:(oh-ih)/2,tile={config.WEB_FRAME_COLUMNS}x{config.WEB_VIDEO_FRAMES // config.WEB_FRAME_COLUMNS}"
+        grid = f"trim=duration={length},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={length},fps={config.WEB_VIDEO_FRAMES / length},scale={config.WEB_FRAME_WIDTH}:{config.WEB_FRAME_HEIGHT}:force_original_aspect_ratio=decrease,pad={config.WEB_FRAME_WIDTH}:{config.WEB_FRAME_HEIGHT}:(ow-iw)/2:(oh-ih)/2,tile={config.WEB_FRAME_COLUMNS}x{config.WEB_VIDEO_FRAMES // config.WEB_FRAME_COLUMNS}"
         await command(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(clip),
                        "-vf", grid, "-frames:v", "1", str(sheet)])
         text = "\n".join(t for a, b, t in subtitles if a < start + length and b > start)
         got = {"state": "done", "text": text, "images": [pictures.add(sheet.read_bytes())],
-               "position": start + length}
+               "position": position, "ended": ended, "cursor": page.url}
         flying = [t for at, t in barrage if start <= at < start + length]
         if flying:
             few = flying[::-(-len(flying) // config.WEB_DANMAKU)]
@@ -135,4 +170,5 @@ async def read_segment(page, pictures, args, cookies, fetch, command, start, len
             await command(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(clip),
                            "-vn", "-c:a", "libopus", str(sound)])
             got["audio"] = base64.b64encode(sound.read_bytes()).decode()
+        got["text"] = "\n".join(filter(None, (got["text"], progress)))
         return got

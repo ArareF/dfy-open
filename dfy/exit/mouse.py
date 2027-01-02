@@ -51,6 +51,11 @@ class Mouse:
     async def follow(self, call, got, act, looking=False, opening=None):
         want = call.want + ("\n只看这件事做成了没有，不动手。" if looking else "")
         messages = [{"role": "system", "content": self.opening if opening is None else opening}, {"role": "user", "content": want}]
+        sent = looking  # 有没有按过会发给别人看的那一下
+        def unfinished(text):
+            if looking:
+                text = "又看了一眼，还是拿不准刚才那下成没成。"
+            return Outcome(text, "uncertain" if sent else "failed")
         for _ in range(config.MOUSE_STEPS):
             if got["state"] == "question":
                 return Outcome(got["text"], "question")
@@ -66,13 +71,14 @@ class Mouse:
             messages.append(answer)
             steps = calls(answer)
             if len(steps) != 1:
-                return Outcome("点到一半停下了，还没办完。", "uncertain")
+                return unfinished("点到一半停下了，还没办完。")
             id, name, values = steps[0]
             if name == "finish":
                 return Outcome(values["text"], values["state"], outside=True)
+            sent = sent or bool(values["args"].get("sending"))
             got = await self.step(call, act, values["operation"], values["args"], looking)
             messages.append({"role": "tool", "tool_call_id": id, "content": got["state"]})
-        return Outcome("点了好多下，还没办完。", "uncertain")
+        return unfinished("点了好多下，还没办完。")
 
     async def step(self, call, act, operation, args, looking):
         if looking and operation not in self.looking:

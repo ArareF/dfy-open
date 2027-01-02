@@ -13,8 +13,9 @@ from websockets.exceptions import WebSocketException
 
 from .. import config
 from ..hands import APPROVED, Outcome, Tool, Work
-from ..things import Place, Refused, Unavailable
+from ..things import Place, Refused, Unavailable, Withheld
 from ..seeing.typing import sentences
+from .media import VOICE
 from .qzone import Qzone
 
 # OneBot 的小黄脸编号是协议数据；没有名字的其他表情不把编号给她看。
@@ -285,10 +286,10 @@ class QQ:
                     text.append(card(kind, data["data"]) or "（有一段内容暂时看不了）")
                 elif kind == "record":
                     said = await self.voice_text(message_id)
-                    text.append("（一段语音）" if message_id is None else f"（语音）{said}" if said else "（发了一段语音，没转出字）")
+                    text.append(f"（语音）{said}" if said else VOICE)
                     speech.append(said)
                     body = await self.media_bytes(where, kind, data, message_id)
-                    await self.chat.media.receive(source, "voice", body, voice_text=said)
+                    await self.chat.media.receive(source, "voice", body, voice_text=said or None)
                 elif kind in ("image", "mface", "video", "file"):
                     media_kind = "image" if kind == "mface" else kind
                     body = await self.media_bytes(where, kind, data, message_id)
@@ -504,7 +505,7 @@ class QQ:
         """要挂出去给人看的图，先查私事。"""
         permission = await self.chat.media.check(self.chat.private, "image", self.chat.media.files / file)
         if not permission.allowed:
-            raise Refused(permission.reason)
+            raise Withheld(f"{permission.reason}，没说出去。")
 
     async def _album(self, args):
         albums = await self.call("get_group_album_list", self.target(args["where"]))

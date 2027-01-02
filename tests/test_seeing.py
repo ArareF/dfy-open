@@ -11,6 +11,7 @@ from dfy import config
 from dfy.fake import KEYS, Fake, act, called, say
 from dfy.hands import Call, Hands, Outcome, Tool
 from dfy.seeing import Seeing
+from dfy.seeing.typing import pieces
 from dfy.things import Arrived, Given, Place, Refused, Rejected, Turn, Type
 from dfy.wiring import Wiring
 
@@ -231,8 +232,30 @@ def test_打字拆成短句表情包跟在后面插话有注明(tmp_path):
         assert [(k, v if k == "text" else v.stem) for _, k, v in rig.sent] == [
             ("text", "在。"), ("text", "刚醒"), ("sticker", "开心"), ("sticker", "得意")]
         said = "\n".join(rig.thoughts())
-        assert "小岚：快来（我还没发完时来的）" in said and "手上：没在看着「QQ 群 小院」，刚才那句没发出去。" in said
+        assert "小岚：快来（我还没发完时来的）" in said and "手上：「QQ 群 小院」没开着，「大家早」没发出去。" in said
         await rig.stop()
+    run(scenario)
+
+
+def test_聊天长的按整句凑成几条不见逗号就断():
+    texts = lambda text: [value for _, value in pieces(text)]
+    assert texts("菜单：先把萝卜切成小块；火候要 OK 再下锅慢慢炖；汤要够咸，葱花最后放；recipe 没写到的就看着办好了。") == [
+        "菜单：先把萝卜切成小块；火候要 OK 再下锅慢慢炖；汤要够咸，葱花最后放；", "recipe 没写到的就看着办好了。"]
+    long = "日历是 1998 年 5 月的，桌子上有三个杯子和一盘点心，窗台边放着花盆，灯亮得照见灰尘，没人回来。"
+    assert texts(long) == ["日历是 1998 年 5 月的，桌子上有三个杯子和一盘点心，窗台边放着花盆，", "灯亮得照见灰尘，没人回来。"]
+    link = "https://example.test/" + "a,b;c" * 10
+    assert texts(f"看这个，{link}") == ["看这个，", link]
+    assert texts("早。\n起了吗") == ["早。", "起了吗"]
+
+
+def test_翻开的窗口手也看得到编号和原话(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        rig.hear("我喜欢你", directed=True)
+        item, = rig.app.store.pending()
+        got = await rig.see._open(Call("1", "", "", {}, {}), {"where": item.place.id})
+        assert got.seen and f"{item.id}｜小岚：我喜欢你" in got.note
+        assert rig.see.chatting("小院那个群") and rig.see.chatting(item.place.label) and not rig.see.chatting("书房的电脑")
     run(scenario)
 
 
@@ -256,7 +279,7 @@ def test_没发出去的告诉她重名的分得开(tmp_path):
         assert rig.thoughts() == []
         rig.hear("刚才那句呢", directed=True)
         await settle()
-        assert "手上：没发出去：被禁言了。" in "\n".join(rig.thoughts())
+        assert "手上：「早」没发出去，被禁言了。" in "\n".join(rig.thoughts())
         await rig.stop()
     run(scenario)
 

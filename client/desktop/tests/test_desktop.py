@@ -76,27 +76,42 @@ def test_masked_changes_never_leave_the_computer():
     assert first.getpixel((20, 20)) == (0, 0, 0)
 
 
-def test_silence_and_a_whole_utterance_with_preroll():
-    cutter = Segmenter(C)
+@pytest.mark.parametrize("mic", [False, True])
+def test_pause_resume_and_close_with_trimmed_preroll(mic):
+    cutter = Segmenter(C, pause=mic)
     quiet = bytes(C["block"] * 2)
     loud = array("h", [2000] * C["block"]).tobytes()
     now = 100.0
     starts, segments = [], []
-    for block in [quiet] * 100 + [loud] * 50 + [quiet] * 301:
+    for block in [quiet] * 100 + [loud] * 50 + [quiet] * 150 + [loud] * 50 + [quiet] * 300:
         now += C["block"] / C["rate"]
         started, segment = cutter.feed(block, now)
         starts.append(started)
         if segment:
-            segments.append(segment)
-    assert sum(starts) == 1 and len(segments) == 1
-    start, end, data = segments[0]
-    assert abs(start - 100.7) < .0001
-    assert abs(end - 101.8) < .0001
-    assert len(data) == 35200
+            segments.append((now, *segment, cutter.more, cutter.paused))
+    if mic:
+        assert sum(starts) == 2 and len(segments) == 3
+        expected = [(102.3, 100.7, 101.8, True, True), (104.3, 102.7, 103.8, True, True),
+                    (106.5, 106.5, 106.5, False, False)]
+    else:
+        assert sum(starts) == 1 and len(segments) == 1
+        expected = [(106.5, 100.7, 103.8, False, False)]
+    for (at, start, end, data, more, paused), want in zip(segments, expected):
+        assert (at, start, end) == pytest.approx(want[:3])
+        assert (more, paused) == want[3:]
+        assert len(data) == round((end - start) * C["rate"]) * 2
+    assert not cutter.parts and not cutter.continuing
+
+    # 两次短响一起攒够门槛后才送，第一次停顿不拆掉不足 0.4 秒的声音。
+    cutter = Segmenter(C, pause=True)
+    for n, block in enumerate([loud] * 20 + [quiet] * 80 + [loud] * 20 + [quiet] * 80):
+        _, segment = cutter.feed(block, n / 100)
+        assert bool(segment) == (n == 199)
+    assert cutter.paused and segment[2].count(loud) == 40
 
 
 def test_long_audio_splits_and_new_capture_drops_unfinished_audio():
-    cutter = Segmenter(C)
+    cutter = Segmenter(C, pause=True)
     loud = array("h", [2000] * C["block"]).tobytes()
     done = []
     for n in range(2000):
@@ -104,7 +119,7 @@ def test_long_audio_splits_and_new_capture_drops_unfinished_audio():
         if segment:
             done.append(segment)
     assert len(done) == 1 and len(done[0][2]) == C["rate"] * 2 * C["segment"]
-    assert cutter.more
+    assert cutter.more and not cutter.paused
     for n in range(300):
         _, end = cutter.feed(bytes(C["block"] * 2), 20 + (n + 1) / 100)
     assert end and not cutter.more  # 最长处刚好停口，也必须交出结束段
@@ -270,8 +285,11 @@ def test_speaker_leak_does_not_become_a_message_but_simultaneous_speech_does(cli
         monkeypatch.setattr(desktop.asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
         with pytest.raises(EOFError):
             await client.record("mic")
-        assert client.mic_segments.qsize() == 1
-        segment, _, _ = client.mic_segments.get_nowait()
+        assert client.mic_segments.qsize() == 2
+        segment, _, more, utterance, pause = client.mic_segments.get_nowait()
+        assert more and pause is not None
+        tail, _, more, same, pause = client.mic_segments.get_nowait()
+        assert not more and same == utterance and not tail[2] and pause is None
         out = np.frombuffer(segment[2], "<i2").astype(float) / 32767
         assert len(out) < 3 * rate
         assert np.std(out) > .035
@@ -321,6 +339,13 @@ def test_playback_mutes_mic_and_tail_without_losing_previous_speech(client, monk
                 yield signal
             for _ in range(310):
                 yield silence
+            for _ in range(50):
+                yield signal
+            for _ in range(80):
+                yield silence
+            client.playback({"on": True, "id": "two"})
+            for _ in range(10):
+                yield signal
         stream = frames()
         async def read(_):
             data = await anext(stream, None)
@@ -331,10 +356,110 @@ def test_playback_mutes_mic_and_tail_without_losing_previous_speech(client, monk
         monkeypatch.setattr(desktop.asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
         with pytest.raises(EOFError):
             await client.record("mic")
-        assert client.mic_segments.qsize() == 2
-        for _ in range(2):
-            segment, _, more = client.mic_segments.get_nowait()
-            assert not more and segment[2].count(signal) == 50
+        assert client.mic_segments.qsize() == 5
+        first, _, more, utterance, pause = client.mic_segments.get_nowait()
+        assert not more and pause is None and first[2].count(signal) == 50
+        second, _, more, next_utterance, pause = client.mic_segments.get_nowait()
+        assert more and pause is not None and second[2].count(signal) == 50
+        assert next_utterance != utterance
+        tail, _, more, same, pause = client.mic_segments.get_nowait()
+        assert not more and not tail[2] and same == next_utterance and pause is None
+        third, _, more, last_utterance, pause = client.mic_segments.get_nowait()
+        assert more and pause is not None and third[2].count(signal) == 50
+        tail, _, more, same, pause = client.mic_segments.get_nowait()
+        assert not more and not tail[2] and same == last_utterance and pause is None
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("queued", [False, True])
+def test_paused_mic_notifies_resume_while_encoding_and_closes_with_short_opus(client, monkeypatch, queued):
+    async def run():
+        client.connected = True
+        client.echo = SimpleNamespace(last_echo_at=0, reset=lambda: None)
+        checked = []
+        client.speech = SimpleNamespace(accepts=lambda raw, echo: checked.append(raw) or True)
+        client.snapshot = AsyncMock(return_value=(Image.new("RGB", (4, 4)), client.screen))
+        process = SimpleNamespace(stdout=None, returncode=0, wait=AsyncMock())
+        create_process = asyncio.create_subprocess_exec
+        monkeypatch.setattr(desktop.asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
+        first_encoding, second_encoding, first_sent, finished = [asyncio.Event() for _ in range(4)]
+        resume, close, release_first, release_second = [asyncio.Event() for _ in range(4)]
+        encoded = []
+        real_opus = client.opus
+
+        async def opus(raw):
+            encoded.append(raw)
+            if len(encoded) == 1:
+                first_encoding.set()
+                await release_first.wait()
+            elif len(encoded) == 2:
+                second_encoding.set()
+                await release_second.wait()
+            return b"opus"
+
+        client.opus = opus
+        packets = []
+
+        async def send(packet):
+            if isinstance(packet, str):
+                message = json.loads(packet)
+                packets.append(message)
+                if message["type"] == "audio":
+                    (first_sent if message.get("more") else finished).set()
+
+        client.socket.send.side_effect = send
+        quiet = bytes(C["block"] * 2)
+        loud = array("h", [2000] * C["block"]).tobytes()
+
+        async def samples(*_):
+            n = 0
+            for blocks, gate in [([quiet] * 50 + [loud] * 50 + [quiet] * 80, resume),
+                                 ([quiet] * 70 + [loud] * 50 + [quiet] * 80, close),
+                                 ([quiet] * 220, None)]:
+                for raw in blocks:
+                    n += 1
+                    yield raw, 100 + n / 100, False
+                if gate is not None:
+                    await gate.wait()
+
+        monkeypatch.setattr(client, "samples", samples)
+        sender = asyncio.create_task(client.send_mic())
+        recorder = asyncio.create_task(client.record("mic"))
+        try:
+            await asyncio.wait_for(first_encoding.wait(), 2)
+            assert client.events[-1]["phase"] == "idle"
+            if not queued:
+                release_first.set()
+                await asyncio.wait_for(first_sent.wait(), 2)
+            resume.set()
+            await asyncio.sleep(0)
+            if queued:
+                assert not packets
+                release_first.set()
+            await asyncio.wait_for(second_encoding.wait(), 2)
+            speech = [m for m in packets if m["type"] == "speaking"]
+            assert speech == [{"type": "speaking", "utterance": packets[0]["utterance"], "at": 102.5}]
+            assert all(m["type"] == "audio" for m, _, _ in client.outbox.items())
+            assert [m["phase"] for m in client.events if m["type"] == "capture" and m["phase"] == "recording"] == ["recording"] * 2
+            close.set()
+            release_second.set()
+            await asyncio.wait_for(finished.wait(), 2)
+            await recorder
+            audio = [m for m in packets if m["type"] == "audio"]
+            assert len(audio) == 3 and len({m["utterance"] for m in audio}) == 1
+            assert len({m["id"] for m in audio}) == 3
+            assert [(m.get("more", False), m.get("paused", False)) for m in audio] == [(True, True), (True, True), (False, False)]
+            for message, times in zip(audio, [(100.2, 101.3), (102.2, 103.3), (105.94, 106)]):
+                assert (message["start"], message["end"]) == pytest.approx(times)
+            assert len(checked) == client.snapshot.await_count == 2
+            assert 0 < len(encoded[-1]) / (2 * C["rate"]) < .1 and not any(encoded[-1])
+            assert not audio[-1]["picture"] and not client.utterance
+        finally:
+            sender.cancel()
+            recorder.cancel()
+            await asyncio.gather(sender, recorder, return_exceptions=True)
+        monkeypatch.setattr(desktop.asyncio, "create_subprocess_exec", create_process)
+        assert (await real_opus(encoded[-1])).startswith(b"OggS")
     asyncio.run(run())
 
 
@@ -344,7 +469,7 @@ def test_stalled_capture_reopens_and_blocked_audio_keeps_microphone(client, monk
         client.settings["switches"]["picture"] = False
         client.blocked_sound = True
         client.opus = AsyncMock(return_value=b"opus")
-        await client.transmit_segment("mic", (1, 2, b"pcm"), client.capture_epoch["mic"], True)
+        await client.transmit_segment("mic", (1, 2, b"pcm"), client.capture_epoch["mic"], True, "turn")
         assert json.loads(client.socket.send.await_args_list[0].args[0])["more"]
         count = client.socket.send.await_count
         await client.transmit_segment("sound", (1, 2, b"pcm"), client.capture_epoch["sound"])
@@ -359,6 +484,67 @@ def test_stalled_capture_reopens_and_blocked_audio_keeps_microphone(client, monk
         with pytest.raises(OSError, match="没有继续交数据"):
             await client.record("mic")
         assert killed and process.wait.await_count == 1
+    asyncio.run(run())
+
+
+def test_rejected_pause_closes_sent_audio_and_disabled_mic_discards_continuation(client):
+    async def run():
+        client.connected = True
+        client.echo = SimpleNamespace(last_echo_at=0)
+        accepted = iter([False, True, False])
+        client.speech = SimpleNamespace(accepts=lambda *_: next(accepted))
+        client.opus = AsyncMock(return_value=b"opus")
+        client.snapshot = AsyncMock(return_value=(Image.new("RGB", (4, 4)), client.screen))
+        epoch = client.capture_epoch["mic"]
+        rejected, sent = desktop.Pause(at=2), desktop.Pause(at=4)
+        for segment, more, pause in [((0, 1, b"noise"), True, rejected), ((2, 3, b"voice"), True, sent),
+                                     ((4, 5, b"noise"), False, None)]:
+            client.mic_segments.put_nowait((segment, epoch, more, "turn", pause))
+        finished = asyncio.Event()
+        packets = []
+
+        async def send(packet):
+            if isinstance(packet, str):
+                message = json.loads(packet)
+                packets.append(message)
+                if message["type"] == "audio" and not message.get("more"):
+                    finished.set()
+
+        client.socket.send.side_effect = send
+        sender = asyncio.create_task(client.send_mic())
+        try:
+            await asyncio.wait_for(finished.wait(), 2)
+        finally:
+            sender.cancel()
+            await asyncio.gather(sender, return_exceptions=True)
+        assert not rejected.sent and sent.sent
+        assert [m["type"] for m in packets] == ["audio", "speaking", "audio"]
+        assert packets[1] == {"type": "speaking", "utterance": "turn", "at": 4}
+        assert client.snapshot.await_count == 1 and not packets[-1]["picture"]
+        assert not any(client.opus.call_args.args[0])
+        assert len(client.opus.call_args.args[0]) / (2 * C["rate"]) == C["mic_tail"]
+
+        enabled = deepcopy(client.settings)
+        for stop in ("mic", "private", "present", "drop"):
+            await client.configure(deepcopy(enabled))
+            epoch = client.capture_epoch["mic"]
+            await client.transmit_segment("mic", (10, 11, b"voice"), epoch, True, "unfinished", True)
+            client.mic_segments.put_nowait(((12, 13, b"voice"), epoch, False, "unfinished", None))
+            settings = deepcopy(enabled)
+            if stop == "drop":
+                client.drop_mic()
+            else:
+                if stop == "present":
+                    settings[stop] = False
+                else:
+                    settings["switches"][stop] = stop == "private"
+                await client.configure(settings)
+            assert not client.utterance and client.mic_segments.empty() and not client.outbox.items()
+            assert client.events[-1] == {"type": "capture", "phase": "stopped"}
+            count = len(packets)
+            await client.speaking("unfinished", desktop.Pause(at=12, sent=True), epoch)
+            await client.transmit_segment("mic", (12, 13, b"voice"), epoch, False, "unfinished")
+            assert len(packets) == count
     asyncio.run(run())
 
 
@@ -447,6 +633,23 @@ def test_presence_rejects_notification_and_keeps_video_grace_and_single_instance
     finally:
         second.close()
         first.close()
+
+
+@pytest.mark.parametrize("state, failed, expected", [
+    (5, 0, False),  # 平常，窗口最大化也是这个
+    (1, 0, False),  # 锁屏
+    (2, 0, True), (3, 0, True), (4, 0, True),
+    (2, 1, False),  # 没问到
+])
+def test_fullscreen_asks_system_and_maximized_window_lets_him_leave(monkeypatch, state, failed, expected):
+    def query(out):
+        out._obj.value = state
+        return failed
+    monkeypatch.setattr(windows, "shell", SimpleNamespace(SHQueryUserNotificationState=query))
+    fullscreen = windows.activity()[1]
+    assert fullscreen is expected
+    presence = windows.Presence(300)
+    assert presence.sample(1000, 400, fullscreen, False) is expected
 
 
 def test_bad_update_manifest_does_not_stop_helper(client, monkeypatch):
@@ -579,9 +782,21 @@ func run():
 	assert(app.chat.history_waiting)
 	app.chat.show_history([{"who":"他","text":"你好","at":1,"from":"qq"}, {"who":"她","text":"嗯","at":2}])
 	assert(app.chat.past[0].words == "QQ · 你好" and app.chat.past[1].words == "嗯")
-	app.chat.capture({"phase":"waiting", "id":"heard"})
-	app.chat.heard({"id":"heard", "text":"我回来了"})
+	app._receive({"type":"capture", "phase":"recording"}, PackedByteArray())
+	app._receive({"type":"capture", "phase":"waiting", "id":"heard", "utterance":"turn"}, PackedByteArray())
+	assert(app.chat.recording)
+	app._receive({"type":"capture", "phase":"idle"}, PackedByteArray())
+	app._receive({"type":"heard", "id":"heard", "text":"我回来了"}, PackedByteArray())
 	assert(app.chat.hearing.is_empty() and app.chat.rows[-1].words == "我回来了")
+	app.chat.rows[-1].until = 0
+	app._receive({"type":"capture", "phase":"waiting", "id":"joined", "utterance":"turn"}, PackedByteArray())
+	app._receive({"type":"heard", "id":"joined", "text":"，带了点心", "join":true}, PackedByteArray())
+	assert(app.chat.rows.size() == 1 and app.chat.rows[-1].words == "我回来了，带了点心")
+	assert(not app.chat.recording and app.chat.rows[-1].until > app.chat._now() + app.chat.reading("我回来了"))
+	app._receive({"type":"capture", "phase":"waiting", "id":"unfinished", "utterance":"turn"}, PackedByteArray())
+	app._receive({"type":"ack", "id":"unfinished"}, PackedByteArray())
+	app._receive({"type":"capture", "phase":"stopped"}, PackedByteArray())
+	assert(app.chat.hearing.is_empty() and not app.chat.recording and not app.chat.failed)
 	app.chat.heard({"id":"empty", "text":""})
 	assert(app.chat.rows.size() == 1)
 	assert(app.chat.reading("长".repeat(100)) == 60)

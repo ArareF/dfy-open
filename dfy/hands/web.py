@@ -56,6 +56,27 @@ def _image_fields(item: dict) -> tuple[str, str, str]:
     return preview, origin, alt
 
 
+def _same(text, earlier):
+    """两段摘要是不是同一篇：短的那段大半都在另一段里。"""
+    a, b = ({t[n:n + 2] for n in range(len(t) - 1)} for t in ("".join(x.split()) for x in (text, earlier)))
+    return bool(a and b) and len(a & b) >= config.SEARCH_SAME * min(len(a), len(b))
+
+
+def _excerpt(text, query):
+    """摘要里搜索词最集中的那一小段，想看全文再去抓。"""
+    text = "\n".join(filter(None, (line.strip() for line in text.splitlines())))
+    size = config.SEARCH_SUMMARY_CHARS
+    if len(text) <= size:
+        return text
+    words = {w.casefold() for w in query.replace('"', " ").split() if not w.startswith("-") and ":" not in w}
+    starts = [0, *(n + 1 for n, c in enumerate(text) if c in "\n。！？" and text[n + 1:n + 2].strip())]
+    hits = {n: sum(w in text[n:n + size].casefold() for w in words) for n in starts}
+    most = max(hits.values())
+    # 开头就够好便用开头，不然从最靠近搜索词的那一句起
+    best = 0 if hits[0] == most else max(n for n in starts if hits[n] == most)
+    return "…" * bool(best) + text[best:best + size] + "…" * (best + size < len(text))
+
+
 class WebSearch:
     """复用 Models 的 http 客户端与记账口，调用 DeepSeek 官方 Search（文字/搜图/识图）与 Fetch 接口。"""
 
@@ -122,8 +143,8 @@ class WebSearch:
         finally:
             self.models.record(usage)
 
-    def _format_results(self, items, *, with_image=False):
-        rows, previews = [], []
+    def _format_results(self, items, query, *, with_image=False):
+        rows, previews, pages = [], [], []
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -135,6 +156,10 @@ class WebSearch:
             date = str(item.get("date") or "")[:10]
             meta = " · ".join(filter(None, (site, date)))
             summary = str(item.get("summary") or item.get("snippet") or "").strip()
+            if not with_image:
+                if any(title and title == t or _same(summary, s) for t, s in pages):
+                    continue
+                pages.append((title, summary))
             head = f"{len(rows) + 1}. {title or link}" + (f"（{meta}）" if meta else "")
             lines = [head]
             if link and link != title:
@@ -148,7 +173,7 @@ class WebSearch:
                 if preview and len(previews) < config.SEARCH_IMAGES_SHOW:
                     previews.append(preview)
             if summary:
-                lines.append(summary)
+                lines.append(_excerpt(summary, query))
             rows.append("\n".join(lines))
         return rows, previews
 
@@ -182,14 +207,14 @@ class WebSearch:
             return Outcome(f"没搜：条数得在 1 到 {config.SEARCH_MAX_COUNT} 之间。", "failed")
         perm = await self.private(query)
         if not perm.allowed:
-            return Outcome(perm.reason, "failed")
+            return Outcome(f"没去搜「{query}」，{perm.reason}。", "failed")
         data, err = await self._post(
             config.DEEPSEEK_SEARCH_URL, {"type": "text", "query": query, "count": count},
             "网页搜索", lambda d: bool(d.get("results")),
         )
         if err:
             return Outcome(f"没搜成：{err}", "failed")
-        rows, _ = self._format_results(data.get("results") or ())
+        rows, _ = self._format_results(data.get("results") or (), query)
         if not rows:
             return Outcome("搜了，一条结果都没有。")
         return Outcome(f"搜到 {len(rows)} 条：\n\n" + "\n\n".join(rows), outside=True)
@@ -223,7 +248,7 @@ class WebSearch:
                     return Outcome("没搜：那一条里没有能拿来识的图。", "failed")
                 perm = await self.private(query, (file,))
                 if not perm.allowed:
-                    return Outcome(perm.reason, "failed")
+                    return Outcome(f"没拿那张图去搜，{perm.reason}。", "failed")
                 raw = (self.pictures.files / file).read_bytes()
                 body["image"] = {"base64": base64.b64encode(raw).decode("ascii")}
             else:
@@ -234,13 +259,13 @@ class WebSearch:
                     return Outcome("这个网址不能拿来识图。", "failed")
                 perm = await self.private("\n".join(filter(None, (query, url))))
                 if not perm.allowed:
-                    return Outcome(perm.reason, "failed")
+                    return Outcome(f"没拿那张图去搜，{perm.reason}。", "failed")
                 body["image"] = {"url": url}
         else:
             purpose = "以文搜图"
             perm = await self.private(query)
             if not perm.allowed:
-                return Outcome(perm.reason, "failed")
+                return Outcome(f"没去搜「{query}」，{perm.reason}。", "failed")
             body = {"type": "text_to_image", "query": query, "count": count}
 
         data, err = await self._post(
@@ -248,7 +273,7 @@ class WebSearch:
         )
         if err:
             return Outcome(f"没搜成：{err}", "failed")
-        rows, previews = self._format_results(data.get("results") or (), with_image=True)
+        rows, previews = self._format_results(data.get("results") or (), query, with_image=True)
         if not rows:
             return Outcome("搜了，一条图都没找到。")
         images = await self._download_previews(previews)
@@ -263,7 +288,7 @@ class WebSearch:
             return Outcome("这个网址不能抓。", "failed")
         perm = await self.private(url)
         if not perm.allowed:
-            return Outcome(perm.reason, "failed")
+            return Outcome(f"没去打开 {url}，{perm.reason}。", "failed")
         data, err = await self._post(
             config.DEEPSEEK_FETCH_URL, {"url": url},
             "抓网页", lambda d: bool(str(d.get("content") or "").strip()),

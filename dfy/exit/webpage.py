@@ -1,5 +1,6 @@
 """在网上做的、一屏一屏看：接住网页回包，保留眼前这一屏。"""
 import asyncio
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -21,7 +22,8 @@ VISIBLE = """() => [...document.querySelectorAll('a[href],img')].filter(e => {
 API = re.compile(r'https://(?:x\.com/i/api/graphql/.*|(?:www\.)?youtube\.com/youtubei/v1/.*|'
                  r'api\.bilibili\.com/x/(?:web-interface/(?:nav|popular|wbi/index/top/feed/rcmd|wbi/search/type)|'
                  r'polymer/web-dynamic/v1/feed/all|v2/reply(?:/wbi/main|/reply)?|msgfeed/(?:reply|at))(?:\?.*)?|'
-                 r'api\.vc\.bilibili\.com/(?:session_svr/v1/session_svr/get_sessions|account/v1/user/cards)(?:\?.*)?)')
+                 r'api\.vc\.bilibili\.com/(?:session_svr/v1/session_svr/get_sessions|account/v1/user/cards)(?:\?.*)?|'
+                 r'www\.google\.com/maps/photometa/v1.*)')
 DISMISS = re.compile(r'^(拒绝所有|仅必要|关闭广告|Reject all|Only necessary|Close ad)$', re.I)
 
 
@@ -37,7 +39,7 @@ class WebPage:
 
         async def received(response):
             try:
-                body = await response.json()
+                body = json.loads((await response.text()).removeprefix(")]}'"))  # 谷歌在 JSON 前面垫了这几个字
             except (Error, ValueError):
                 body = {"unreadable": True}
             self.responses[id].append({"url": response.url, "status": response.status, "body": body})

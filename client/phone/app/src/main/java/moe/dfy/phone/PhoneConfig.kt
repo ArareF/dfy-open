@@ -6,8 +6,9 @@ object PhoneConfig {
     const val AUDIO_FRAME = 320
     const val DICTATION_BUFFER = 25
     const val AUDIO_THRESHOLD = 450
-    // 两端按三秒停顿分段，编码只保留短尾音。
     const val AUDIO_SILENCE = 3.0
+    const val AUDIO_PAUSE = 0.8
+    const val AUDIO_CLOSE = 0.06  // 三帧 Opus 静音，足够编码且不触发听写。
     const val AUDIO_PAD = 0.3
     const val AUDIO_MIN = 0.4
     const val AUDIO_TAIL = 0.4

@@ -1,5 +1,6 @@
 """走街、下棋、作品：只测规则和留着能接上，用假的钟，不出网。"""
 import asyncio
+import base64
 import importlib.util
 from io import BytesIO
 import json
@@ -307,6 +308,79 @@ def test_走过的路和字一直留收藏保留旧图清掉(tmp_path):
     assert len(recent) == 50 and recent[0]["id"] == "later-59" and recent[-1]["id"] == "later-10"
     assert json.loads(archive.history("雪见")["cursor"])[0]["id"] == one
     archive.db.close()
+
+
+SCENE = """<!doctype html><meta charset="utf-8"><title>小路 - Google マップ</title>
+<div id="view" tabindex="0"><canvas width="600" height="400"></canvas></div><script>
+const c=document.querySelector('canvas').getContext('2d'),g=c.createLinearGradient(0,0,600,0);
+g.addColorStop(0,'black');g.addColorStop(1,'white');c.fillStyle=g;c.fillRect(0,0,600,400);
+fetch('/maps/photometa/v1?pano='+location.href.match(/!1s([^!]+)/)[1]);let down=0;
+view.onkeydown=e=>{if(!e.repeat)down=e.timeStamp};
+view.onkeyup=e=>{if(e.timeStamp-down>400)history.replaceState(null,'',location.href.replace(/,([\\d.]+)h,/,
+  (_,h)=>`,${(+h+(e.key==='ArrowRight'?40:320))%360}h,`))};</script>"""
+
+
+def test_走街顺着弯走没路当场说单张照片走不了(tmp_path, monkeypatch):
+    # 一个弯：脸朝西南，路拐去东南
+    spots = {"before": (34.6974655, 134.7657387, {"past": 22.03, "bend": 138.28}),
+             "bend": (34.6973827, 134.7658434, {"before": 318.28, "after": 111.65}),
+             "after": (34.6973500, 134.7659460, {"bend": 291.65}),
+             "past": (34.6975652, 134.7657897, {"before": 202.03}),
+             "photo": (34.6955219, 134.7590204, {"before": None})}
+    monkeypatch.syspath_prepend(str(TOOLS / "street/current"))
+    monkeypatch.setattr(config, "WEB_SETTLE_SECONDS", .05)
+    module = load("street_tool", TOOLS / "street/current/main.py")
+
+    def url(pano, heading):
+        return f"https://www.google.com/maps/@{spots[pano][0]},{spots[pano][1]},3a,75y,{heading}h,90t/data=!3m4!1e1!3m2!1s{pano}!2e0"
+
+    async def scenario():
+        async with async_playwright() as playwright:
+            chromium = await playwright.chromium.launch(channel="msedge", headless=True, args=["--mute-audio"])
+            context = await chromium.new_context()
+
+            async def route(request):
+                address = URL(request.request.url)
+                if address.path != "/maps/photometa/v1":
+                    return await request.fulfill(content_type="text/html", body=SCENE)
+                pano = address.query["pano"]
+                names = [pano, *spots[pano][2]]
+                places = [[[2, n], None, [[None, None, *spots[n][:2]]]] for n in names]
+                links = [[i, [None, None, None, angle]] if angle else [i]
+                         for i, angle in enumerate(spots[pano][2].values(), 1)]
+                body = [None, [[None, [2, pano], None, None, None, [[None, None, None, [places], None, None, links]]]]]
+                await request.fulfill(content_type="application/json", body=")]}'\n" + json.dumps(body))
+            await context.route("**/*", route)
+            browser = Browser(context, None, SimpleNamespace(add=lambda data: base64.b64encode(data).decode()), {})
+            archive = module.Archive(tmp_path, FakeClock(1000).now)
+            street = module.Street(archive, browser.act)
+
+            def standing():
+                seen = archive.visit(archive.state()["visit"])["url"]
+                return module.PANO.search(seen)[1], street.heading(seen)
+            await street.call("open", {"url": url("before", 211.58)})
+            await street.call("move", {"direction": "前进"})
+            assert standing() == ("bend", 138.28)
+            await street.call("move", {"direction": "前进"})
+            assert standing() == ("after", 111.65)
+            with pytest.raises(ValueError, match="^前面没路了，身后还能走。$"):
+                await street.call("move", {"direction": "前进"})
+            await street.call("move", {"direction": "后退"})
+            assert standing() == ("bend", 111.65)
+            await street.call("open", {"url": url("bend", 211.58)})
+            with pytest.raises(ValueError, match="^前面没路了，左边和右边还能走。$"):
+                await street.call("move", {"direction": "前进"})
+            assert standing() == ("bend", 211.58)
+            await street.call("move", {"direction": "左转"})
+            await street.call("move", {"direction": "前进"})
+            assert standing() == ("after", 111.65)
+            await street.call("open", {"url": url("photo", 0)})
+            with pytest.raises(ValueError, match="^这里就一张照片，走不了。$"):
+                await street.call("move", {"direction": "前进"})
+            assert not browser.pages
+            archive.db.close()
+            await chromium.close()
+    asyncio.run(scenario())
 
 
 def test_作品凭令牌按编号取只给作品目录的图和声音(tmp_path):

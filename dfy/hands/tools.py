@@ -1,4 +1,4 @@
-"""手自带的工具：记事本、查旧事、问做到哪了、取消、插队、看一眼、算数、翻作品、问她。"""
+"""手自带的工具：记事本、查旧事、问做到哪了、取消、插队、算数、翻作品、问她。"""
 import ast
 import asyncio
 import operator
@@ -43,7 +43,6 @@ class Builtins:
             Tool("progress", "看清单做到哪儿了。", {}, self.progress, awaited=True),
             Tool("cancel", "停下清单里的一件。", {"job": "那件的编号"}, self.cancel, ("job",)),
             Tool("hurry", "把排着的一件挪到最前。", {"job": "那件的编号"}, self.hurry, ("job",)),
-            Tool("look", "说不准成没成的，去看一眼。", {"job": "那件的编号"}, self.look, ("job",)),
             Tool("calculate", "算数。", {"what": "算式，只有数和加减乘除"}, self.calc, ("what",), awaited=True),
             Tool("works", "翻以前的作品，看编号。", {}, self.works),
             Tool("ask", "拿不准，问她。", {"question": "问她的话"}, self.ask, ("question",)),
@@ -98,9 +97,6 @@ class Builtins:
         job = self.queue.jobs[args["job"]]
         self.queue.hurry(job)
         return Outcome(f"把「{job['want']}」挪到最前面了。")
-
-    async def look(self, call, args):
-        return Outcome(await self.queue.execute(self.queue.jobs[args["job"]]), seen=True)
 
     async def calc(self, call, args):
         try:

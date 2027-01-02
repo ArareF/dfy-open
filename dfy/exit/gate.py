@@ -39,7 +39,7 @@ class Gate:
 
     def _allowed(self, permission):
         if not permission.allowed:
-            raise Refused(permission.reason)
+            raise Refused(f"{permission.reason}，没说出去。")
 
     async def request(self, url, body, kind):
         """直接发给网站的，把里面的字和文件拆出来查。"""

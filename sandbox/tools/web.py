@@ -9,7 +9,7 @@ import re
 import sqlite3
 import sys
 import time
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 from uuid import uuid4
 
 import httpx
@@ -48,6 +48,22 @@ def item(key, who, when, text, url):
     return {"id": str(key), "who": who, "text": f"{heading}\n{text}", "url": url, "body": text}
 
 
+def accepted(packets):
+    """网站拒掉的去掉。一页里有好多小请求，未读数这类被拒了，正文照样能看。"""
+    return [p for p in packets if p["status"] not in BLOCKED]
+
+
+def video_key(url):
+    parts = urlsplit(url)
+    query = parse_qs(parts.query)
+    path = parts.path.rstrip("/")
+    if parts.hostname in ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"):
+        return "youtube:" + (query["v"][0] if path == "/watch" else path.split("/")[-1])
+    if parts.hostname in ("bilibili.com", "www.bilibili.com", "m.bilibili.com"):
+        return f"bili:{path}:{int(query.get('p', ['1'])[0])}"
+    return parts._replace(query="", fragment="").geturl()
+
+
 class Stopped(Exception):
     def __init__(self, got):
         self.got = got
@@ -81,7 +97,10 @@ class Web:
                 await self.browse("release", {"page": got["page"]})
             if got.get("status") in BLOCKED:
                 self.put("blocked", self.now() + COOLDOWN)
-            raise Stopped(result(got["text"], got["state"]))
+            out = result(got["text"], got["state"])
+            if "diagnostic" in got:
+                out["diagnostic"] = got["diagnostic"]
+            raise Stopped(out)
         return got
 
     async def open(self, url):
@@ -97,15 +116,11 @@ class Web:
             self.put("page", self.page)
             got = await self.ask("screen", page=self.page)
         self.put("rows", [])
-        self.put("video", 0)
         return await self.screen(got)
 
     def unpack(self, packets):
         rows = []
         for packet in packets:
-            if packet["status"] in BLOCKED:
-                self.put("blocked", self.now() + COOLDOWN)
-                raise Stopped(result("网页暂时拦住了，得过一阵才能看。", "failed"))
             try:
                 rows.extend(self.parse(packet))
             except (KeyError, TypeError, ValueError) as error:
@@ -123,7 +138,8 @@ class Web:
         if "identity" in got:
             self.put("me", got["identity"])
         rows = {r["id"]: r for r in self.get("rows", [])}
-        rows.update((r["id"], r) for r in self.unpack(got["packets"]))
+        packets = accepted(got["packets"])
+        rows.update((r["id"], r) for r in self.unpack(packets))
         self.put("rows", list(rows.values()))
         links = {v["url"] for v in got["visible"]}
         seen = squeeze(got["text"])
@@ -132,6 +148,9 @@ class Web:
         plain = self.name == "browser" or any(got["cursor"].startswith(self.destinations[k])
                     for k in ("messages", "compose") if k in self.destinations)
         if not plain and not shown:
+            if len(packets) < len(got["packets"]):
+                self.put("blocked", self.now() + COOLDOWN)
+                return result("网页暂时拦住了，得过一阵才能看。", "failed")
             return result("这一屏没能读出来。", "failed")
         text = got["text"] if plain else "\n\n".join(r["text"] for r in shown)
         return self.present(got, text, shown)
@@ -170,7 +189,7 @@ class Web:
             self.page = (await self.ask("open", url=url))["page"]
             try:
                 got = await self.ask("inbox" if self.name == "youtube" else "screen", page=self.page)
-                packets = [p for p in got["packets"] if self.name != "youtube" or "/notification/get_notification_menu" in p["url"]]
+                packets = [p for p in accepted(got["packets"]) if self.name != "youtube" or "/notification/get_notification_menu" in p["url"]]
                 rows = self.unpack(packets)
                 if not packets:
                     raise Stopped(result("通知没能读出来。", "failed"))
@@ -240,13 +259,16 @@ class Web:
                 out["cursor"] = json.dumps({"targets": rows}, ensure_ascii=False)
                 return out
             if action in ("watch", "listen"):
-                start = float(args.get("start", self.get("video", 0)))
+                location = await self.ask("position", page=self.page)
+                key = "video:" + video_key(location["url"])
+                saved = self.get(key, {"position": 0, "ended": False})
+                start = float(args.get("start", 0 if saved["ended"] else saved["position"]))
                 got = await self.ask("video", page=self.page, start=start,
                                      seconds=VIDEO_SECONDS, listen=action == "listen")
-                self.put("video", got["position"])
                 out = self.present(got, got["text"])
                 if "audio" in got:
                     out["sounds"] = [self.keep(got["audio"], ".opus")]
+                self.put(key, {"position": got["position"], "ended": got["ended"]})
                 return out
             if action in ("save", "shot"):
                 got = await self.ask("asset" if action == "save" else "screenshot", page=self.page, **args)

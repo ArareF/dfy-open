@@ -9,6 +9,8 @@ from PIL import Image
 user = C.WinDLL("user32", use_last_error=True)
 kernel = C.WinDLL("kernel32", use_last_error=True)
 gdi = C.WinDLL("gdi32", use_last_error=True)
+shell = C.WinDLL("shell32")
+FULLSCREEN = 2, 3, 4  # 全屏程序、全屏游戏、演示模式
 user.SetProcessDpiAwarenessContext.argtypes = [W.HANDLE]
 user.GetThreadDpiAwarenessContext.restype = W.HANDLE
 user.GetAwarenessFromDpiAwarenessContext.argtypes = [W.HANDLE]
@@ -27,14 +29,10 @@ gdi.CreateDIBSection.restype = W.HBITMAP
 gdi.SelectObject.argtypes, gdi.SelectObject.restype = [W.HDC, W.HGDIOBJ], W.HGDIOBJ
 gdi.BitBlt.argtypes = [W.HDC] + [C.c_int] * 4 + [W.HDC, C.c_int, C.c_int, W.DWORD]
 gdi.DeleteObject.argtypes, gdi.DeleteDC.argtypes = [W.HGDIOBJ], [W.HDC]
-user.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, C.c_int]
 user.GetWindowRect.argtypes = [W.HWND, C.POINTER(W.RECT)]
 user.GetWindowThreadProcessId.argtypes = [W.HWND, C.POINTER(W.DWORD)]
 user.IsWindowVisible.argtypes = [W.HWND]
 user.IsIconic.argtypes = [W.HWND]
-user.MonitorFromWindow.argtypes = [W.HWND, W.DWORD]
-user.MonitorFromWindow.restype = W.HANDLE
-user.GetMonitorInfoW.argtypes = [W.HANDLE, C.c_void_p]
 dwm = C.WinDLL("dwmapi", use_last_error=True)
 dwm.DwmGetWindowAttribute.argtypes = [W.HWND, W.DWORD, C.c_void_p, W.DWORD]
 user.HungWindowFromGhostWindow.argtypes = [W.HWND]
@@ -87,10 +85,6 @@ class LastInput(C.Structure):
 class Process(C.Structure):
     _fields_ = [("size", W.DWORD), ("usage", W.DWORD), ("pid", W.DWORD), ("heap", C.c_void_p), ("module", W.DWORD),
                 ("threads", W.DWORD), ("parent", W.DWORD), ("priority", W.LONG), ("flags", W.DWORD), ("name", W.WCHAR * 260)]
-
-
-class Monitor(C.Structure):
-    _fields_ = [("size", W.DWORD), ("screen", W.RECT), ("work", W.RECT), ("flags", W.DWORD)]
 
 
 def process_names():
@@ -238,16 +232,9 @@ def activity():
     if not user.GetLastInputInfo(C.byref(last)):
         raise C.WinError(C.get_last_error())
     idle = ((kernel.GetTickCount() - last.tick) & 0xffffffff) / 1000
-    hwnd, rect = user.GetForegroundWindow(), W.RECT()
-    user.GetWindowRect(hwnd, C.byref(rect))
-    monitor = Monitor()
-    monitor.size = C.sizeof(Monitor)
-    user.GetMonitorInfoW(user.MonitorFromWindow(hwnd, 2), C.byref(monitor))
-    screen = monitor.screen
-    name = C.create_unicode_buffer(64)
-    user.GetClassNameW(hwnd, name, 64)
-    # 停在桌面上也铺满整个屏幕，不算
-    fullscreen = name.value not in ("Progman", "WorkerW") and rect.left <= screen.left and rect.top <= screen.top and rect.right >= screen.right and rect.bottom >= screen.bottom
+    # 全屏问系统，不自己量窗口：没有任务栏的那块屏上，最大化的窗口也铺满整屏
+    state = C.c_int()
+    fullscreen = shell.SHQueryUserNotificationState(C.byref(state)) == 0 and state.value in FULLSCREEN
     return idle, fullscreen
 
 

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from io import BytesIO
 import json
+from math import cos, radians, sin
 import re
 from pathlib import Path
 import tempfile
@@ -41,17 +42,19 @@ ART = ROOT / ".pytest_tmp/棋和街"
 SCENE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>雪见路 - Google マップ</title>
 <style>body{margin:0;background:#dce9e0;font-family:'Microsoft YaHei';color:#34463d}header{position:absolute;top:24px;left:24px;background:#fffaf0;padding:18px 24px;border-radius:8px}small{display:block;color:#7e8d80;margin-top:6px}svg,canvas{position:absolute;inset:0;width:100vw;height:100vh}</style>
 <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice"><rect width="1200" height="800" fill="#dce9e0"/><path d="M0 280L400 370 500 800H0Z" fill="#b8c8ad"/><path d="M1200 270L800 370 680 800H1200Z" fill="#9bb89e"/><path d="M530 400L660 400 1000 800H200Z" fill="#b6b7a7"/><path d="M596 420L607 420 640 800H560Z" fill="#eee5c8"/><path d="M30 310L320 340 340 590 30 650Z" fill="#f1e8cf"/><path d="M30 310L180 240 320 340Z" fill="#9f6954"/><path d="M860 330L1150 270 1150 610 820 550Z" fill="#d7d7bd"/><g fill="#647e70"><path d="M80 370L140 375 140 460 80 465Z"/><path d="M210 390L270 396 270 470 210 475Z"/><path d="M900 370L960 360 960 440 900 445Z"/></g><g fill="#698d70"><circle cx="420" cy="340" r="85"/><circle cx="760" cy="340" r="70"/></g><g stroke="#6d7961" stroke-width="12"><path d="M420 365V570"/><path d="M760 365V545"/></g></svg>
-<div id="view" tabindex="0"><canvas></canvas></div>
+<div id="view" tabindex="0"><canvas width="1200" height="800"></canvas></div>
 <header><strong id="street">雪见路</strong><small>本机街景示例 · 非真实街景</small></header>
 <script>const viewpoint=new URLSearchParams(location.search).get('viewpoint');
 const parts=(viewpoint||location.pathname.split('@')[1]).split(',');let lat=Number(parts[0]),lon=Number(parts[1]),heading=viewpoint?90:parseFloat(parts[4]);
 // 学真街景的脾气：用坐标打开的不出图；键要落在画面上；转身要按住
-if(viewpoint)document.querySelector('svg').remove();
+const drawn=document.querySelector('svg');drawn.remove();drawn.setAttribute('width',1200);drawn.setAttribute('height',800);
+if(!viewpoint){const art=new Image();art.onload=()=>document.querySelector('canvas').getContext('2d').drawImage(art,0,0);art.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(drawn))}
 const pano=()=>`!1s${lat.toFixed(5)}_${lon.toFixed(5)}`;let down=0;
 if(viewpoint)setTimeout(()=>history.replaceState(null,'',`/maps/@${lat},${lon},15a,90y,90h,90t/data=!3m7!1e1${pano()}`),500);
 view.addEventListener('keydown',e=>{if(!e.repeat)down=e.timeStamp});
-view.addEventListener('keyup',e=>{const held=e.timeStamp-down>400;if(e.key==='ArrowUp'){lat+=.0002*Math.cos(heading*Math.PI/180);lon+=.0002*Math.sin(heading*Math.PI/180)}if(e.key==='ArrowDown')lat-=.0002;if(held&&e.key==='ArrowLeft')heading-=45;if(held&&e.key==='ArrowRight')heading+=45;
 const street=lon>134.0497?'小春街':'雪见路';document.title=street+' - Google マップ';document.getElementById('street').textContent=street;
+if(!viewpoint)fetch('/maps/photometa/v1?pano='+location.href.match(/!1s([^!]+)/)[1]);
+view.addEventListener('keyup',e=>{const held=e.timeStamp-down>400;if(held&&e.key==='ArrowLeft')heading-=45;if(held&&e.key==='ArrowRight')heading+=45;
 history.replaceState(null,'',`/maps/@${lat.toFixed(7)},${lon},4a,75y,${heading}h,90t/data=!3m7!1e1${pano()}`)});</script></html>"""
 
 
@@ -90,25 +93,35 @@ async def main(folder):
     hands.arrive = store.add
     exit = Exit({"SANDBOX_URL": "http://unused", "SANDBOX_TOKEN": "sandbox", "EXIT_TOKEN": "exit"},
                 store, clock, models, allowed, allowed, {}, seeing.pictures, hands, changed)
-    fixture = web.Application()
 
-    async def scene(request):
-        return web.Response(text=SCENE, content_type="text/html")
+    async def scene(route):
+        address = urlsplit(route.request.url)
+        if address.path != "/maps/photometa/v1":
+            return await route.fulfill(body=SCENE, content_type="text/html")
+        pano = address.query.removeprefix("pano=")
+        lat, lon = map(float, pano.split("_"))
+        around = {angle: (lat + .0002 * cos(radians(angle)), lon + .0002 * sin(radians(angle))) for angle in range(0, 360, 45)}
+        places = [[[2, f"{y:.5f}_{x:.5f}"], None, [[None, None, y, x]]] for y, x in ((lat, lon), *around.values())]
+        links = [[i, [None, None, None, angle]] for i, angle in enumerate(around, 1)]
+        await route.fulfill(content_type="application/json", body=")]}'\n" + json.dumps(
+            [None, [[None, [2, pano], None, None, None, [[None, None, None, [places], None, None, links]]]]]))
 
-    fixture.router.add_get("/maps/{tail:.*}", scene)
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(channel="msedge", headless=True, args=["--mute-audio"])
         context = await browser.new_context(viewport={"width": 1200, "height": 800})
 
         async def local(route):
-            if urlsplit(route.request.url).hostname != "127.0.0.1":
+            host = urlsplit(route.request.url).hostname
+            if host == "www.google.com":
+                await scene(route)
+            elif host != "127.0.0.1":
                 await route.abort()
             else:
                 await route.continue_()
 
         await context.route("**/*", local)
         exit.browser = Browser(context, exit.gate, seeing.pictures, {}, "http://127.0.0.1")
-        async with serve(fixture) as street_url, serve(exit.application()) as exit_url:
+        async with serve(exit.application()) as exit_url:
             install(folder / "sandbox")
             box = Runtime(folder / "sandbox", clock, {"EXIT_URL": exit_url, "EXIT_TOKEN": "exit"})
             sample = box.root / "sites/窗边的画"
@@ -139,7 +152,7 @@ async def main(folder):
                     game = json.loads((await call("chess", "move", {
                         "game": game["id"], "revision": game["revision"], "row": row, "column": column,
                         "actor": "我" if game["turn"] == 1 else "他"})).note)
-                seen = await call("street", "open", {"url": street_url + "/maps/@?api=1&map_action=pano&viewpoint=34.3464,134.0494"})
+                seen = await call("street", "open", {"url": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=34.3464,134.0494"})
                 await call("street", "note", {"visit": json.loads(seen.note)["visit"], "text": "路上没人。"})
                 await call("street", "route", {"steps": ["前进", "前进", "左转", "前进"]})
                 for _ in range(4):

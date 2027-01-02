@@ -22,6 +22,8 @@
   "meter_period": 0.1,
   "meter_peak": 0.15,
   "quiet": 3.0,
+  "pause": 0.8,
+  "mic_tail": 0.06,
   "min_voice": 0.4,
   "input_keys": ["Ctrl", "Alt", "Shift"],
   "knock_wait": 30,

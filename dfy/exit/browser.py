@@ -63,10 +63,13 @@ class Browser:
         self.web = WebPage(self)
         self.preview = preview
         self.store = store
+        # 她的程序重启，浏览器不跟着关。开着的页和在等他登录的都记下，重启后接着用
+        self.opened = store.get("browser_opened", {}) if store else {}
         self.paused = store.get("browser_paused", {}) if store else {}
 
-    def save_paused(self):
+    def save(self):
         if self.store:
+            self.store.put("browser_opened", self.opened)
             self.store.put("browser_paused", self.paused)
 
     async def target(self, page):
@@ -78,19 +81,28 @@ class Browser:
     async def pause(self, id, page):
         if urlsplit(page.url).netloc in self.asks:
             if id not in self.paused:
-                self.paused[id] = {"target": await self.target(page), "url": page.url, "release": False}
-            self.save_paused()
+                self.paused[id] = {"url": page.url, "release": False}
+            self.save()
 
     async def restore(self):
         pages = {await self.target(page): page for page in self.context.pages}
-        for id, state in list(self.paused.items()):
-            page = pages.get(state["target"])
-            if page is None:
-                del self.paused[id]
-                continue
-            self.pages[id], self.locks[id], self.controls[id] = page, asyncio.Lock(), None
-            await self.web.prepare(id, page)
-        self.save_paused()
+        self.opened = {id: target for id, target in self.opened.items() if target in pages}
+        self.paused = {id: state for id, state in self.paused.items() if id in self.opened}
+        self.save()
+        for id, target in self.opened.items():
+            await self.take(id, pages[target])
+
+    async def take(self, id, page):
+        page.set_default_timeout(config.EXIT_SECONDS * 1000)
+        self.pages[id], self.locks[id], self.controls[id] = page, asyncio.Lock(), None
+        await self.web.prepare(id, page)
+
+    async def drop(self, id):
+        self.opened.pop(id, None)
+        self.save()
+        await self.pages.pop(id).close()
+        await self.web.forget(id)
+        del self.controls[id], self.locks[id]
 
     async def waiting(self):
         for id, lock in [(id, self.locks[id]) for id in self.paused]:
@@ -106,7 +118,7 @@ class Browser:
                     continue
                 state = self.paused.pop(id)
                 self.asks.pop(urlsplit(state["url"]).netloc, None)
-                self.save_paused()
+                self.save()
             if state["release"] or page.is_closed():
                 await self.act("close", {"page": id})
 
@@ -119,16 +131,13 @@ class Browser:
                 return {"state": "failed", "text": "那个网页已经关了。", "closed": True}
             if operation == "release" and id in self.paused:
                 self.paused[id]["release"] = True
-                self.save_paused()
+                self.save()
                 return {"state": "question", "text": "这个网页要登录或过验证，得等他来。", "page": id}
             if operation in ("close", "release"):
                 paused = self.paused.pop(id, None)
                 if paused:
                     self.asks.pop(urlsplit(paused["url"]).netloc, None)
-                    self.save_paused()
-                await self.pages.pop(id).close()
-                await self.web.forget(id)
-                del self.controls[id], self.locks[id]
+                await self.drop(id)
                 return {"state": "done", "text": "网页关了。"}
             try:
                 await self.ready(self.pages[id])
@@ -175,16 +184,15 @@ class Browser:
             return {"state": "question", "text": "这个网页要登录或过验证，得等他来。"}
         url = await self.destination(url)
         page = await self.context.new_page()
-        page.set_default_timeout(config.EXIT_SECONDS * 1000)
         id = uuid4().hex
-        await self.web.prepare(id, page)
+        self.opened[id] = await self.target(page)
+        self.save()
+        await self.take(id, page)
         try:
             await self.goto(page, url)
         except Error:
-            await page.close()
-            await self.web.forget(id)
+            await self.drop(id)
             raise
-        self.pages[id], self.locks[id], self.controls[id] = page, asyncio.Lock(), None
         try:
             return await self.read(id, page)
         except Refused as error:

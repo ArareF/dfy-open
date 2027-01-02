@@ -2,6 +2,7 @@ package moe.dfy.phone
 
 import kotlin.math.abs
 import kotlin.math.sqrt
+import java.util.UUID
 
 // 「变化大不大」「有没有声音」：只算本机信号，不判断内容重不重要。
 class FrameChange {
@@ -63,7 +64,10 @@ class FrameChange {
 }
 
 
-data class AudioSlice(val pcm: ShortArray, val start: Double, val end: Double, val more: Boolean = false)
+data class AudioSlice(
+    val pcm: ShortArray, val start: Double, val end: Double, val more: Boolean = false,
+    val paused: Boolean = false, val closing: Boolean = false, val utterance: String = "",
+)
 
 // 系统消回声开启不代表声音已消干净。按录音帧的开始时间挡住外放、重播和尾音。
 class MicGuard {
@@ -80,20 +84,35 @@ class MicGuard {
     fun blocked(at: Double) = (speaking && !isolated) || at < until
 }
 
-class Segmenter(private val emit: (AudioSlice) -> Unit) {
+class Segmenter(
+    private val resumed: ((String, Double) -> Unit)? = null,
+    private val emit: (AudioSlice) -> Unit,
+) {
     private val samples = ShortArray((PhoneConfig.SAMPLE_RATE * PhoneConfig.AUDIO_MAX).toInt())
     private var count = 0
     private var quiet = 0
     private var start = 0.0
     private var voiced = 0
     private var continued = false
+    private var paused = false
+    private var end = 0.0
+    private var utterance = ""
     private val before = ArrayDeque<Short>()
     val collecting get() = count > 0
 
     fun feed(frame: ShortArray, at: Double, active: Boolean = audible(frame)) {
-        if (count == 0 && !active && !continued) {
+        end = at + frame.size.toDouble() / PhoneConfig.SAMPLE_RATE
+        if (paused && active) {
+            paused = false
+            resumed?.invoke(utterance, at)
+        }
+        if (count == 0 && !active && (!continued || paused)) {
             frame.forEach { before.addLast(it) }
             while (before.size > PhoneConfig.AUDIO_PAD * PhoneConfig.SAMPLE_RATE) before.removeFirst()
+            if (paused) {
+                quiet += frame.size
+                if (quiet >= PhoneConfig.AUDIO_SILENCE * PhoneConfig.SAMPLE_RATE) flush()
+            }
             return
         }
         if (count == 0) {
@@ -110,6 +129,8 @@ class Segmenter(private val emit: (AudioSlice) -> Unit) {
             if (active) voiced += size
             quiet = if (active) 0 else quiet + size
             if (quiet >= PhoneConfig.AUDIO_SILENCE * PhoneConfig.SAMPLE_RATE) flush()
+            else if (resumed != null && quiet >= PhoneConfig.AUDIO_PAUSE * PhoneConfig.SAMPLE_RATE &&
+                voiced >= PhoneConfig.AUDIO_MIN * PhoneConfig.SAMPLE_RATE) flush(more = true, paused = true)
             else if (count == samples.size) {
                 flush(true)
                 start = at + offset.toDouble() / PhoneConfig.SAMPLE_RATE
@@ -117,17 +138,33 @@ class Segmenter(private val emit: (AudioSlice) -> Unit) {
         }
     }
 
-    fun flush(more: Boolean = false, manual: Boolean = false) {
+    fun flush(more: Boolean = false, manual: Boolean = false, paused: Boolean = false) {
+        if (this.paused) {
+            val pcm = ShortArray((PhoneConfig.AUDIO_CLOSE * PhoneConfig.SAMPLE_RATE).toInt())
+            emit(AudioSlice(pcm, end - pcm.size.toDouble() / PhoneConfig.SAMPLE_RATE, end,
+                closing = true, utterance = utterance))
+            discard()
+            return
+        }
         val send = count > 0 && (manual || continued || voiced >= PhoneConfig.AUDIO_MIN * PhoneConfig.SAMPLE_RATE)
         if (send) {
-            val length = if (more || manual) count else count - (quiet - (PhoneConfig.AUDIO_PAD * PhoneConfig.SAMPLE_RATE).toInt()).coerceAtLeast(0)
-            emit(AudioSlice(samples.copyOf(length), start, start + length.toDouble() / PhoneConfig.SAMPLE_RATE, more))
+            if (resumed != null && utterance.isEmpty()) utterance = UUID.randomUUID().toString()
+            val length = if (more && !paused || manual) count else count - (minOf(quiet, count) - (PhoneConfig.AUDIO_PAD * PhoneConfig.SAMPLE_RATE).toInt()).coerceAtLeast(0)
+            emit(AudioSlice(samples.copyOf(length), start, start + length.toDouble() / PhoneConfig.SAMPLE_RATE,
+                more, paused, utterance = utterance))
         }
-        count = 0; quiet = 0; voiced = 0
+        if (paused) {
+            for (i in count - (PhoneConfig.AUDIO_PAD * PhoneConfig.SAMPLE_RATE).toInt() until count) before.addLast(samples[i])
+        }
+        count = 0; voiced = 0
+        // 提前切段不能重新开始算三秒静音。
+        if (!more || resumed == null) quiet = 0
+        if (!more) utterance = ""
         continued = send && more
+        this.paused = send && paused
     }
 
-    fun discard() { count = 0; quiet = 0; voiced = 0; continued = false; before.clear() }
+    fun discard() { count = 0; quiet = 0; voiced = 0; continued = false; paused = false; utterance = ""; before.clear() }
 
     companion object {
         fun level(frame: ShortArray) = sqrt(frame.sumOf { it.toDouble() * it } / frame.size)

@@ -5,7 +5,7 @@ from sandbox.tools.shared import run
 
 async def act(client, call):
     args, action = call["args"], call["action"]
-    catalog = await client.post("/creative", {"self": args.get("self", False)})
+    catalog = await client.post("/creative", {"self": args.get("self", "")})
     refs = client.refs(call) + catalog["refs"]
     if args.get("self") and not catalog["refs"]:
         return result("还没有我的参考图。", "question")

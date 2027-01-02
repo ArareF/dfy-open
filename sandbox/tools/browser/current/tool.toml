@@ -51,7 +51,7 @@ usage = ""
 [actions.act]
 awaited = true
 description = "在这一页办事"
-required = ["steps","expect"]
+required = ["steps","expect","sending"]
 slow = true
 sends = true
 usage = "点、填、下载、画布点击和拖动可用 act 连着做；control 来自 cursor，drag 用 canvas,x,y,to_x,to_y。下载只保存，不运行。"
@@ -60,6 +60,7 @@ look = "look"
 steps = "JSON 数组：每步有 operation 和 args。按钮用 cursor 中刚看见的 control 或唯一 label；填字用 text，原话用 $原话；下拉框用 select 和 text；上传用 cursor.uploads 里的 file_input，传的是 source 那件。只用 click/fill/select/upload/press/point/drag/download。"
 source = "要传上去的原文或作品"
 expect = "最后应该出现的网页原文；不确定就留空，不会重发。"
+sending = {type = "boolean", description = "这几步里有发送、评论、点赞、关注、提交这类会留在网站上的，填 true；只是播放、翻页、展开、关弹窗、下载，填 false"}
 
 [actions.look]
 description = "看看刚才做成没有"

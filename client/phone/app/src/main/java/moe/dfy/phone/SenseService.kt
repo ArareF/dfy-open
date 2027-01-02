@@ -40,8 +40,9 @@ class SenseService : Service() {
     private lateinit var wake: PowerManager.WakeLock
     private var projection: MediaProjection? = null
     private val diff = FrameChange()
-    private var utterance = ""
-    private val micSegments = Segmenter { deliver("mic", it) }
+    private val micSegments = Segmenter(resumed = { utterance, at ->
+        model.wire.send(JSONObject().put("type", "speaking").put("utterance", utterance).put("at", at))
+    }) { deliver("mic", it) }
     private val heldTalk = mutableListOf<AudioSlice>()
     private val talkSegments = Segmenter { heldTalk.add(it) }
     private val soundSegments = Segmenter { deliver("sound", it) }
@@ -213,10 +214,10 @@ class SenseService : Service() {
                 if (ui.running && !settings.home && !ui.face) { stopSelf(); return@collect }  // 退出面对面就全放掉
                 val target = settings.server + "\n" + settings.token
                 if (target != address) { address = target; epoch++; micSegments.discard(); talkSegments.discard(); heldTalk.clear() }
-                if (wasListening && !ui.listening || activeMic && !settings.switches.mic) epoch++
-                activeMic = settings.switches.mic
+                if (wasListening && !ui.listening || activeMic && (!settings.switches.mic || settings.switches.private)) epoch++
+                activeMic = settings.switches.mic && !settings.switches.private
                 wasListening = ui.listening
-                if (!ui.listening || !settings.switches.mic) { micSegments.discard(); utterance = "" }
+                if (!ui.listening || !settings.switches.mic || settings.switches.private) micSegments.discard()
                 if (wasTalking && !ui.recording) {
                     if (settings.switches.private || ui.recordingCancelled) talkSegments.discard()
                     else {
@@ -280,9 +281,9 @@ class SenseService : Service() {
                     val message = JSONObject().put("type", "audio").put("from", work.from)
                         .put("start", work.slice.start).put("end", work.slice.end).put("picture", image != null)
                     if (work.from == "mic") {
-                        if (utterance.isEmpty()) utterance = UUID.randomUUID().toString()
-                        message.put("utterance", utterance)
-                        if (work.slice.more) message.put("more", true) else utterance = ""
+                        message.put("utterance", work.slice.utterance)
+                        if (work.slice.more) message.put("more", true)
+                        if (work.slice.paused) message.put("paused", true)
                     }
                     if (work.from != "sound") message.put("id", UUID.randomUUID().toString())
                     val media = buildList { add(bytes); image?.let { add(it) } }
@@ -333,7 +334,7 @@ class SenseService : Service() {
         if (from != "sound") model.recorded(slice)
         val picture = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
         scope.launch {
-            picture.complete(if (from != "sound") model.capturePicture(false) else null)
+            picture.complete(if (from != "sound" && !slice.closing) model.capturePicture(false) else null)
         }
         audio.trySend(AudioWork(from, slice, picture, epoch, model.ui.value.feed))
     }

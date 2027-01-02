@@ -39,6 +39,7 @@ data class ChatMessage(
     val id: String, val who: String, val text: String, val at: Double,
     val audio: Boolean = false, val delivery: Delivery = Delivery.Sent,
     val hearing: Boolean = false, val attachment: AttachmentInfo? = null, val manual: Boolean = false,
+    val utterance: String = "", val joined: Set<String> = emptySet(),
 )
 data class Point(val x: Float, val y: Float, val w: Float, val h: Float)
 data class FrameStatus(
@@ -384,8 +385,11 @@ class PhoneModel(val app: Application) {
             }
         }
         if (type != "text" && !voice) return
+        if (header.optString("from") == "mic" && header.getDouble("end") - header.getDouble("start") < PhoneConfig.AUDIO_PAD) return  // 收尾的静音不占气泡
+        if (ui.value.messages.any { packet.id in it.joined }) return
         val line = ChatMessage(packet.id, "他", if (type == "text") header.getString("text") else "语音消息",
-            packet.at, audio = type == "audio", delivery = if (sent) Delivery.Pending else Delivery.Failed, hearing = type == "audio", manual = header.optString("from") == "talk")
+            packet.at, audio = type == "audio", delivery = if (sent) Delivery.Pending else Delivery.Failed, hearing = type == "audio",
+            manual = header.optString("from") == "talk", utterance = header.optString("utterance"))
         _ui.update { state -> state.copy(messages = if (state.messages.any { it.id == packet.id })
             state.messages.map { if (it.id == packet.id) it.copy(delivery = line.delivery) else it } else state.messages + line) }
     }
@@ -466,8 +470,14 @@ class PhoneModel(val app: Application) {
             "heard" -> _ui.update { state ->
                 val id = message.getString("id")
                 val text = message.getString("text")
+                val current = state.messages.firstOrNull { it.id == id }
+                val previous = if (message.optBoolean("join") && current != null && current.utterance.isNotEmpty())
+                    state.messages.takeWhile { it.id != id }.lastOrNull { it.utterance == current.utterance && !it.hearing }
+                else null
                 state.copy(mic = state.mic.copy(heard = System.currentTimeMillis()), messages = state.messages.mapNotNull { line ->
-                    if (line.id != id) line
+                    if (line === previous) line.copy(text = line.text + text, joined = line.joined + id)
+                    else if (line.id != id) line
+                    else if (previous != null) null
                     else if (text.isEmpty() && line.manual) line.copy(text = "没听清，请再说一次", hearing = false, audio = false, delivery = Delivery.Sent)
                     else if (text.isEmpty()) null
                     else line.copy(text = text, hearing = false, delivery = Delivery.Sent)

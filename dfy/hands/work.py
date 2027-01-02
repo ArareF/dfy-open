@@ -7,7 +7,7 @@ from typing import Awaitable, Callable, Literal
 from uuid import uuid4
 
 from ..store import dump
-from ..things import Arrived, Refused, Rejected, Unavailable
+from ..things import Arrived, Refused, Rejected, Unavailable, Withheld
 
 UNREAD = "有一份工具结果，这会儿看不了。"
 
@@ -28,6 +28,11 @@ class Outcome:
     note: str = ""  # 只给手看的，比如编号
     outside: bool = False  # 外面来的内容，给她之前要查有没有藏着指令
     receipt: tuple[str, ...] = ()  # 轮询结果落盘后，下一次带回工具确认
+    urgent: bool = False  # 马上告诉她，不等下次心跳
+
+
+def refused(error):
+    return Outcome(str(error), "failed", urgent=isinstance(error, Withheld))
 
 
 @dataclass(frozen=True)
@@ -108,7 +113,7 @@ class Queue:
         self.jobs = {}
         for job in self.ledger.open("job"):
             tool = self.tools.get(job["tool"])
-            if not tool or job["state"] == "uncertain" and not tool.sends:  # 工具已经换掉的，也不留着
+            if not tool or job["state"] == "uncertain":  # 工具已经换掉的、早就告诉过她说不准的，都不留着
                 self.ledger.put("job", job, False)
                 continue
             self.jobs[job["id"]] = job
@@ -132,8 +137,7 @@ class Queue:
         return job
 
     def _save(self, job):
-        tool = self.tools.get(job["tool"])
-        open = job["state"] in ("queued", "running") or (job["state"] == "uncertain" and bool(tool and tool.sends))
+        open = job["state"] in ("queued", "running")
         self.ledger.put("job", job, open)
         if not open:
             self.jobs.pop(job["id"], None)
@@ -162,24 +166,18 @@ class Queue:
 
     async def execute(self, job):
         """做这一步，交回给手看的结果。"""
-        if job["state"] not in ("queued", "uncertain"):
+        # 说不准的只有重启后还在清单上的才去看，了结了的不再看
+        if job["state"] != "queued" and not (job["state"] == "uncertain" and job["id"] in self.jobs):
             return job["result"]
         tool = self.tools[job["tool"]]
-        act = tool.look if job["state"] == "uncertain" else tool.run
         starting = job["state"] == "queued"
         job["state"] = "running"
         self._save(job)
-        try:
-            if starting:
-                await self.admit(job)
-            got = await act(self.call(job), job["args"])
-        except Refused as error:
-            got = Outcome(str(error), "failed")
-        except (Unavailable, Rejected, OSError, TimeoutError):
-            got = await unknown(job, {}) if tool.sends else Outcome(f"「{job['want']}」没做成，刚才没连上。", "failed")
-        except Exception:  # 各家的工具什么错都出得来，不能带倒她
-            traceback.print_exc()
-            got = await unknown(job, {}) if tool.sends else Outcome(f"「{job['want']}」没做成。", "failed")
+        got = await self._try(job, tool, tool.run if starting else tool.look, starting)
+        if starting and tool.sends and got.state == "uncertain":
+            # 自己再看一眼。还看不出来就照实告诉她，这件到此为止
+            looked = await self._try(job, tool, tool.look)
+            got = replace(looked, works=got.works + looked.works)
         if got.outside:
             got = await self.check(got)
         works = [asdict(w) | {"id": uuid4().hex, "wanted": job["want"], "at": self.clock.now(),
@@ -192,14 +190,29 @@ class Queue:
         for completed in self.completed:
             await completed(job, got)
         if got.state != "done" or not got.seen:
-            urgent = bool(works) or tool.awaited if got.state == "done" else tool.awaited or not tool.sends
-            told = self.tell(got.text, urgent, got.images, got.outside, job["id"])
+            urgent = got.urgent or (bool(works) or tool.awaited if got.state == "done" else tool.awaited or not tool.sends)
+            words = job["args"].get("text", "") if tool.sends and got.state != "done" else ""
+            told = self.tell(f"「{words}」：{got.text}" if words else got.text, urgent, got.images, got.outside, job["id"])
             if got.images:
                 job["result"] += f"\n图的编号 {told}"  # 手拿这个编号就能发
+                job["images"], job["source"] = got.images, told
                 self._save(job)
         if tool.slow and got.state == "done":
             self.finished(job)  # 还有后面的就接着办，办完一起告诉她
         return job["result"]
+
+    async def _try(self, job, tool, act, starting=False):
+        try:
+            if starting:
+                await self.admit(job)
+            return await act(self.call(job), job["args"])
+        except Refused as error:
+            return refused(error)
+        except (Unavailable, Rejected, OSError, TimeoutError):
+            return await unknown(job, {}) if tool.sends else Outcome(f"「{job['want']}」没做成，刚才没连上。", "failed")
+        except Exception:  # 各家的工具什么错都出得来，不能带倒她
+            traceback.print_exc()
+            return await unknown(job, {}) if tool.sends else Outcome(f"「{job['want']}」没做成。", "failed")
 
     async def cancel(self, job):
         task = self.tasks.get(job["id"])

@@ -104,6 +104,29 @@ def test_原件改图顺延且同一笔不重付(tmp_path):
     asyncio.run(scenario())
 
 
+def test_画自己照选的那一身(tmp_path):
+    async def scenario():
+        sent = []
+        def request(req):
+            sent.append(json.loads(req.content)["contents"][0]["parts"][1:])
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"inlineData": {
+                "data": base64.b64encode(picture()).decode(), "mimeType": "image/png"}}]}}],
+                "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 10,
+                                  "candidatesTokensDetails": [{"modality": "IMAGE", "tokenCount": 10}]}})
+        r = Rig(tmp_path, {"GEMINI_API_KEY": "fake"}, request)
+        spec = tomllib.loads(Path("sandbox/tools/drawing/current/tool.toml").read_text(encoding="utf-8"))
+        outfits = spec["actions"]["draw"]["parameters"]["self"]["enum"]
+        assert set(outfits) == set(config.CREATIVE_SELF_REFS)
+        for name in outfits:
+            assert (await draw(r.client, call(name, "draw", self=name)))["state"] == "done"
+            assert [base64.b64decode(p["inline_data"]["data"]) for p in sent[-1]] == [
+                (Path("dfy/assets/她") / f"{name}.webp").read_bytes()]
+        await draw(r.client, call("叶子", "draw"))
+        assert sent[-1] == []
+        r.store.close()
+    asyncio.run(scenario())
+
+
 def test_画图不等订阅时绕过排队顺延别家默认仍等(tmp_path):
     async def scenario():
         requests = []

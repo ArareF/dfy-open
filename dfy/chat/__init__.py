@@ -10,18 +10,19 @@ from uuid import uuid4
 from .. import config
 from ..face.mouth import WORDLESS, language
 from ..hands import Outcome, Tool
+from ..hands.work import refused
 from ..received import clock as hour
 from ..store import dump
-from ..things import Arrived, Place, Refused, Rejected, Unavailable
+from ..things import Arrived, Place, Refused, Rejected, Unavailable, Withheld
 from ..seeing.typing import pieces
-from .media import Media
+from .media import VOICE, Media
 
 SENT = {"done": "发出去了", "uncertain": "说不准到没到", "retracted": "撤回了"}
 
 
 class Chat:
     def __init__(self, store, clock, pictures, private, hear, voice, pack, tell, note, asks, transport=None, him=""):
-        """private(字, 图)→Permission；hear(声音)→(原话, 听感)；voice(字, 语气)→声音；pack(声音)→Opus。
+        """private(字, 图, before=前面聊的)→Permission；hear(声音)→(原话, 听感)；voice(字, 语气)→声音；pack(声音)→Opus。
         tell(话, 急) 告诉她；note(话) 告诉他；asks 是客户端首页的人工作业；him 是他的名字，各家的昵称都换成它。"""
         self.him = him
         self.store, self.clock, self.private = store, clock, private
@@ -120,8 +121,9 @@ class Chat:
                                     (item.id, self.adapter(item.place.id).owner)).fetchone())
 
     async def prepare(self, items):
+        """没有字的语音，给她看之前让耳朵听。"""
         for item in items:
-            if item.place.software != "Discord" or item.blocked:
+            if item.blocked or VOICE not in item.text:
                 continue
             async with self.incoming[item.place.id]:
                 item, = self.store.items((item.id,))
@@ -129,16 +131,16 @@ class Chat:
                 for row in self.db.execute("SELECT file, heard FROM chat_files WHERE source=? AND kind='voice' ORDER BY rowid",
                                            (item.id,)).fetchall():
                     heard = row["heard"]
-                    if heard is None:
+                    if not heard:
                         try:
                             words, sound = await self.media.hear((self.media.files / row["file"]).read_bytes())
                         except (Unavailable, Rejected, FileNotFoundError):
                             continue  # 听不了就先是一段语音，她想听再让「仔细听」去
                         speech = "\n".join(filter(None, (speech, words)))
-                        heard = f"（耳朵听到：{sound}）{words}"
+                        heard = f"（耳朵听到{'：' * bool(sound)}{sound}）{words}" if words or sound else "（声音没听清）"
                         with self.db:
                             self.db.execute("UPDATE chat_files SET heard=? WHERE file=?", (heard, row["file"]))
-                    text = text.replace("（一段语音）", heard, 1)
+                    text = text.replace(VOICE, heard, 1)
                 if text != item.text:
                     self.store.revise(item.id, text=text, speech=speech)
 
@@ -196,9 +198,11 @@ class Chat:
     async def allow(self, where, text):
         """整段一次查完，只发给他的不查。"""
         if text and not self.his(where):
-            permission = await self.private(text)
+            before = "\n".join(f"{'她' if i.who == '我' else i.who}：{i.text}"
+                               for i in self.store.page(where, "", config.HAND_LEAK_BEFORE) if i.checked or i.who == "我")
+            permission = await self.private(text, before=before)
             if not permission.allowed:
-                raise Refused(permission.reason)
+                raise Withheld(f"{permission.reason}，没说出去。")
 
     async def disconnected(self, software, text):
         key = f"chat_down_{software}"
@@ -274,7 +278,7 @@ class Chat:
             except (Unavailable, Rejected, OSError) as error:
                 raise Refused("查不了会不会带出他的私事，先没发。") from error
             if not permission.allowed:
-                raise Refused(permission.reason)
+                raise Withheld(f"{permission.reason}，没说出去。")
         with self.db:
             about = value[:config.CHAT_SENT_PREVIEW] if kind == "text" else {
                 "image": "图片", "sticker": "表情", "voice": "语音", "video": "视频", "file": "文件"}[kind]
@@ -321,7 +325,7 @@ class Chat:
         try:
             await work
         except Refused as error:
-            return Outcome(str(error), "failed")
+            return refused(error)
         except (Unavailable, Rejected, TimeoutError, OSError):
             return Outcome("刚才那下没回音，不知道成没成。", "uncertain")
         if batch:
@@ -442,7 +446,7 @@ class Chat:
         if not where or not self.his(where):
             permission = await self.private(text)
             if not permission.allowed:
-                raise Refused(permission.reason)
+                raise Withheld(f"{permission.reason}，没说出去。")
         return await operation()
 
     def mine(self):

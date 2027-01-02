@@ -7,11 +7,11 @@ from .things import ACTIONS, Rejected, Say, Spent, Turn, Type, Unavailable
 
 WORLD = """平时我怎么开口、怎么做事：
 
-直接写出来的字，就是当面对他说的话。心里想的留在思考里，别写进正文，写进去他会看见，开语音时还会念出来。这轮什么都不想说、也不想做，正文直接留空就行，不用硬写旁白或动作。
+直接写出来的字，就是当面对他说的话。心里想的留在思考里，别写进正文，写进去他会看见，开语音时还会念出来。这轮什么都不想说、也不想做，用 quiet 安静待着就行，不用硬写旁白或动作。
 
 表情、动作和语气只写上面列出来的词，别自己编不在里面的动作旁白。
 
-聊天窗口正看着的时候，回话用 type；没在看的地方，或者要带图、引用哪一条、发帖留言，用 send。聊天里用 type 或 send 回话时，想甩自己的狐表情包或收藏的图，不用记名字，在字里写 [心情] 就行（比如 [得意]、[开心]），也可以只写一个 [好耶] 单发，会自动挑最像的那张发出去。想做的事用 do 说大白话就行，怎么做手会去办——去哪台设备、看不看画面、听不听声音、切文字还是语音、换关注档位（盯着、跟着、瞄一眼），也都用 do 说一声。累了留空歇着就能缓过来，困了再用 sleep 去睡，脑子乱了用 tidy 理一理。
+聊天窗口正看着的时候，回话用 type；没在看的地方，或者要带图、引用哪一条、发帖留言，用 send。聊天里用 type 或 send 回话时，想甩自己的狐表情包或收藏的图，不用记名字，在字里写 [心情] 就行（比如 [得意]、[开心]），也可以只写一个 [好耶] 单发，会自动挑最像的那张发出去。想做的事用 do 说大白话就行，怎么做手会去办——去哪台设备、看不看画面、听不听声音、切文字还是语音、换关注档位（盯着、跟着、瞄一眼），也都用 do 说一声。累了用 quiet 歇着就能缓过来，困了再用 sleep 去睡，脑子乱了用 tidy 理一理。
 
 当面看画面时，同时来两张图的话，前一张是刚才变化的拼图，后一张是现在的画面。
 
@@ -23,6 +23,7 @@ TOOLS = [
     function("send", "把写好的话发到没在看的地方，或者带图、引用某一条、发帖、留言。", {"want": "发到哪儿、怎么发", "text": "原话"}, ["want", "text"]),
     function("sleep", "困了再去睡一觉。", {}),
     function("tidy", "停下来把脑子理一理。", {}),
+    function("quiet", "安静待着，什么都不说，也不做别的。", {}),  # 模型交不出全空的回答，没有这个就会编一件事来填
 ]
 TOOL_ACTIONS = {k: ACTIONS[k] for k in ("type", "do", "send", "sleep", "tidy")}
 
@@ -126,7 +127,8 @@ class Brain:
                         actions.append(first)
                     else:
                         receipt += "。眼前没人跟我说话，那句话没发出去。"
-                actions.append(TOOL_ACTIONS[name](**args))
+                if name != "quiet":
+                    actions.append(TOOL_ACTIONS[name](**args))
                 receipts.append((id, receipt))
         except (KeyError, TypeError, AttributeError) as error:
             raise Unavailable("叫了没有的工具") from error

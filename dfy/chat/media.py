@@ -15,6 +15,8 @@ from .. import config
 from ..things import Refused, Unavailable
 from ..seeing.pictures import board
 
+VOICE = "（一段语音）"  # 还没有字的语音先写成这样
+
 
 class Media:
     def __init__(self, store, clock, pictures, hear, pack, transport=None):
@@ -53,9 +55,7 @@ class Media:
             self.db.execute("INSERT INTO chat_files VALUES (?, ?, ?, ?, ?, ?)",
                             (source, file, kind, self.clock.now(), Path(name.replace('\\', '/')).name, voice_text))
         if kind == "voice":
-            if voice_text is not None:
-                return f"（语音）{voice_text}" if voice_text else "（发了一段语音，没转出字）", (), voice_text
-            return "（一段语音）", (), ""
+            return f"（语音）{voice_text}" if voice_text else VOICE, (), voice_text or ""
         if kind == "video":
             preview = video_preview if video_preview is not None else await self.video(self.files / file)
             return "（发了一段视频）", (self.pictures._save(preview, file),), ""

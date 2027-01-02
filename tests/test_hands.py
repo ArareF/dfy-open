@@ -1,9 +1,11 @@
 """手：假模型、假的钟、假工具。"""
 import asyncio
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import httpx
+from PIL import Image
 
 from dfy import config
 from dfy.clock import FakeClock
@@ -78,6 +80,7 @@ def run(scenario):
 
 def test_一次交代三件都做原话照带(tmp_path):
     async def scenario():
+        Image.new("RGB", (2, 2), "orange").save(tmp_path / "a.webp")
         rig = Rig(tmp_path, called(
             ("send", {"where": "qq-1", "reply_to": "m1", "text": "$原话"}), ("draw", {"after": "把画发到小院"}), ("calculate", {"what": "3*4"})))
         rig.tool("send", Outcome("回了小岚。", seen=True), sends=True, parameters={"where": "", "reply_to": "", "text": ""})
@@ -94,11 +97,103 @@ def test_一次交代三件都做原话照带(tmp_path):
         assert "前面那件做好了：画好了。" in after and "接着办：把画发到小院" in after and "去！" not in after
         picture = next(i for i in rig.store.pending() if i.images)
         assert f"图的编号 {picture.id}" in after and not rig.hands._pick({"source": picture.id})
+        receipts = rig.fake.requests[1]["messages"][-3:]
+        assert all(m["role"] == "tool" and isinstance(m["content"], str) for m in receipts)
+        assert receipts[1]["content"] == "交代下去了。"
+        assert [p["type"] for p in rig.fake.requests[-1]["messages"][-1]["content"]] == ["image_url", "text"]
         count = len(rig.fake.requests)
         rig.script += [called(("draw", {}))]
         await rig.want("再画一只", id="w2")
         assert len(rig.fake.requests) == count + 2  # 没写后续，画好就完
+        await rig.hands.changed("新的一段")
+        rig.script += [called(("draw", {"after": "把画和 $原话 发到小院"}))]
+        await rig.want("画好带句话", "送你一只猫！", id="w3")
+        continuation = rig.hands.messages[-2]
+        assert [p["type"] for p in continuation["content"]] == ["image", "text"]
+        assert "送你一只猫！" in continuation["content"][-1]["text"]
+        rig.hands._hide((0, continuation))
+        assert "送你一只猫！" in continuation["content"][-1]["text"]
         await rig.hands.close()
+    run(scenario)
+
+
+def test_同一步的图在回执后给手且大脑转回不重复(tmp_path):
+    async def scenario():
+        for name, color in (("a", "orange"), ("b", "blue"), ("blocked", "red")):
+            Image.new("RGB", (2, 2), color).save(tmp_path / f"{name}.webp")
+        rig = Rig(tmp_path, called(("walk", {}), ("look", {})))
+        rig.tool("walk", Outcome("走到了。", images=("a.webp", "blocked.webp"), outside=True), awaited=True)
+        rig.tool("look", Outcome("看到了。", images=("b.webp",), outside=True))
+
+        async def checked(outcome):
+            return replace(outcome, images=tuple(f for f in outcome.images if f != "blocked.webp"), outside=False)
+
+        rig.hands.queue.check = checked
+        await rig.hands.start()
+        await rig.want("往前走并看看")
+        sent = rig.fake.requests[1]["messages"]
+        assert [m["role"] for m in sent[-4:]] == ["assistant", "tool", "tool", "user"]
+        pictures = [i for i in rig.store.pending() if i.images]
+        assert [i.images for i in pictures] == [("a.webp",), ("b.webp",)]
+        assert rig.told() == [("走到了。", True), ("看到了。", False)]
+        parts = sent[-1]["content"]
+        assert [p["type"] for p in parts] == ["text", "image_url", "text", "image_url"]
+        assert parts[1] != parts[3]
+        for n, picture in enumerate(pictures):
+            assert parts[n * 2]["text"] == f"图的编号 {picture.id}"
+            assert isinstance(sent[n - 3]["content"], str)
+            assert parts[n * 2]["text"] in sent[n - 3]["content"]
+            assert sent[n - 3]["tool_call_id"] == sent[-4]["tool_calls"][n]["id"]
+        await rig.show(*pictures)
+        rig.script += [called(("walk", {}), ("look", {}))]
+        await rig.want("再看看", id="w2")
+        next_request = rig.fake.requests[2]["messages"]
+        assert next_request[:len(sent)] == sent
+        assert all(p["type"] == "text" for p in next_request[-1]["content"])
+        assert all(i.id in text(next_request[-1]) and i.text in text(next_request[-1]) for i in pictures)
+        assert [m["role"] for m in rig.fake.requests[-1]["messages"][-3:]] == ["assistant", "tool", "tool"]
+        assert [p["file"] for m in rig.hands.messages if isinstance(m["content"], list)
+                for p in m["content"] if p["type"] == "image"] == ["a.webp", "b.webp"]
+        pictured = next(m for m in rig.hands.messages if m["role"] == "user" and isinstance(m["content"], list)
+                        and m["content"][-1]["type"] == "image")
+        rig.hands._hide((0, pictured))
+        assert pictured["content"] == "有一段看不了"  # 被拒收的图不再送一遍
+        await rig.hands.close()
+    run(scenario)
+
+
+def test_回执存下后断开重启补图不重做(tmp_path, monkeypatch):
+    async def scenario():
+        Image.new("RGB", (2, 2), "orange").save(tmp_path / "a.webp")
+        rig = Rig(tmp_path, called(("walk", {})))
+        rig.tool("walk", Outcome("走到了。", images=("a.webp",)))
+        say_message = rig.hands._say
+
+        def interrupted(message):
+            if message["role"] == "user" and any(p["type"] == "image" for p in message["content"]):
+                raise asyncio.CancelledError
+            say_message(message)
+
+        monkeypatch.setattr(rig.hands, "_say", interrupted)
+        await rig.hands.start()
+        await rig.want("往前走")
+        assert rig.hands.tasks[0].cancelled() and len(rig.ran) == 1
+        saved = [json.loads(r["raw"]) for r in rig.store.db.execute("SELECT raw FROM hands_said ORDER BY rowid")]
+        assert [m["role"] for m in saved[-2:]] == ["assistant", "tool"]
+        told = rig.told()
+        await rig.hands.close()
+        rig.store.close()
+
+        again = Rig(tmp_path, clock=rig.clock)
+        again.tool("walk", Outcome("走到了。", images=("a.webp",)))
+        await again.hands.start()
+        await settle()
+        sent = again.fake.requests[0]["messages"]
+        assert sent[:-1] == saved and sent[-1]["role"] == "user"
+        assert [p["type"] for p in sent[-1]["content"]] == ["text", "image_url"]
+        assert sent[-1]["content"][0]["text"] in saved[-1]["content"]
+        assert not again.ran and again.told() == told and not again.hands.ledger.open("request")
+        await again.hands.close()
     run(scenario)
 
 
@@ -381,12 +476,42 @@ def test_记事本到点叫她重启也不忘(tmp_path):
 
 def test_带出私事不发查不了也不发(tmp_path):
     async def scenario():
-        rig = Rig(tmp_path, decide=lambda content, questions: {"leak": .9 if "搬家" in content[1]["text"] else .1})
+        rig = Rig(tmp_path, decide=lambda content, questions: {"leak_0": .9 if "搬家" in content[1]["text"] else .1})
         ask = lambda words: check_privacy(rig.models, [{"type": "text", "text": words}], ["他下个月搬家"])
         assert not (await ask("他要搬家啦")).allowed
         assert (await ask("今天下雪了")).allowed
         rig.fake.decide = lambda content, questions: {}
         assert not (await ask("今天下雪了")).allowed
+    run(scenario)
+
+
+def test_拿不准的私事带上文复核(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path, decide=lambda content, questions: {"leak_0": .7, "leak_1": .1})
+        ask = lambda: check_privacy(rig.models, [{"type": "text", "text": "打八折"}], ["他下个月搬家", "他怕黑"], "小岚：我喜欢你")
+        for answer, allowed in (('{"leaked": false}', True), ('{"leaked": true}', False), ("不知道", False)):
+            rig.script.append(say(answer))
+            assert (await ask()).allowed is allowed
+        asked = text(rig.fake.requests[-1]["messages"][-1])
+        assert "他下个月搬家" in asked and "他怕黑" not in asked and "小岚：我喜欢你" in asked and asked.endswith("打八折")
+    run(scenario)
+
+
+def test_填错了一直没填对的告诉她换个做法成了就不说(tmp_path):
+    async def scenario():
+        rig = Rig(tmp_path)
+        rig.tool("send", Outcome("发好了。", seen=True), sends=True, parameters={"where": "", "reply_to": "", "text": ""})
+        rig.tool("open", Outcome("点开了。", seen=True))
+        await rig.hands.start()
+        wrong = ("send", {"where": "qq-1", "reply_to": "小岚那句", "text": "$原话"})
+        rig.script += [called(wrong), called(("open", {})), say("再找找。")]
+        await rig.want("引用小岚那句", "收下了。")
+        assert rig.told() == [("「引用小岚那句」没办成，「收下了。」没发出去。", True)]
+        rig.script += [called(wrong), called(("send", {"where": "qq-1", "text": "$原话"}))]
+        await rig.want("回小岚", "收下了。", id="w2")
+        rig.script += [called(wrong), called(("ask", {"question": "哪一句？"}))]
+        await rig.want("再回小岚", "收下了。", id="w3")
+        assert [words for words, _ in rig.told()][1:] == ["哪一句？"]
     run(scenario)
 
 
@@ -461,25 +586,57 @@ def test_没写要发的字就发不出去(tmp_path):
     run(scenario)
 
 
-def test_非外发工具待核对不永久挂在清单且启动时清理历史遗留(tmp_path):
+def test_说不准的再看一眼就了结不挂在清单上(tmp_path):
     async def scenario():
         rig = Rig(tmp_path)
         rig.hands.register(Tool("browse", "看网页", {}, lambda call, args: asyncio.sleep(0, Outcome("超时了", "uncertain"))))
-        rig.hands.register(Tool("post", "发出去", {}, lambda call, args: asyncio.sleep(0, Outcome("发出去没", "uncertain")), sends=True))
+        looks = [Outcome("又看了一眼，还是拿不准。", "uncertain"), Outcome("发出去了。")]
+        posted = []
+
+        async def post(call, args):
+            posted.append(call.id)
+            return Outcome("发出去没", "uncertain", works=(Work("a.webp", "一只猫"),))
+
+        async def look(call, args):
+            return looks.pop(0)
+        rig.hands.register(Tool("post", "发出去", {}, post, sends=True, look=look))
         legacy = {"id": "old-browse", "want": "旧超时", "text": "", "tool": "browse", "args": {},
                   "state": "uncertain", "result": "超时", "front": 0, "at": 1.0, "origins": ()}
         rig.hands.ledger.put("job", legacy, True)
+        rig.hands.ledger.put("job", legacy | {"id": "old-post", "tool": "post"}, True)  # 早就告诉过她的，也了结
         await rig.hands.start()
-        assert "old-browse" not in rig.hands.queue.jobs
+        assert not rig.hands.queue.jobs and not rig.told()
         assert not rig.hands.ledger.open("job")
         job_b = rig.hands.queue.add("b1", {"want": "开网页", "text": ""}, "browse", {})
         await rig.hands.queue.execute(job_b)
         assert "b1" not in rig.hands.queue.jobs
         job_p = rig.hands.queue.add("p1", {"want": "发消息", "text": ""}, "post", {})
+        before = len(rig.told())
         await rig.hands.queue.execute(job_p)
-        assert "p1" in rig.hands.queue.jobs
+        assert not rig.hands.queue.jobs and not rig.hands.ledger.open("job")
+        assert [t for t, _ in rig.told()[before:]] == ["又看了一眼，还是拿不准。"]
+        assert len(rig.hands.ledger.recent("work", 9)) == 1
+        # 手断线后再来问同一步，只交回原来的结果，不再看、不再发
+        assert "还是拿不准" in await rig.hands.queue.execute(job_p) and len(looks) == 1
+        job_q = rig.hands.queue.add("p2", {"want": "再发一条", "text": ""}, "post", {})
+        await rig.hands.queue.execute(job_q)
+        assert job_q["state"] == "done" and posted == ["p1", "p2"]
         await rig.hands.close()
     run(scenario)
+
+
+def test_搜索结果同一篇只留一条每条只留相关的一段():
+    from dfy.hands.web import WebSearch
+    intro = "星见坂是小镇北边的一个地名，以风车和果园闻名，这里有一百多棵苹果树。"
+    long = "无关的开头。\n" * 60 + "营业时间是十点到二十点，风车咖啡在一楼。\n" + "无关的结尾。\n" * 60
+    rows, _ = WebSearch(None, None, None)._format_results([
+        {"title": "星见坂", "url": "https://zh.example.org/a", "summary": intro},
+        {"title": "星见坂", "url": "https://zh.example.org/b", "summary": "换了一段别的摘要"},
+        {"title": "星见坂（存档）", "url": "https://web.example.org/c", "summary": "存档　" + intro},
+        {"title": "风车咖啡", "url": "https://example.com/d", "summary": long},
+    ], "风车咖啡 营业时间")
+    assert [r.split("\n")[0] for r in rows] == ["1. 星见坂", "2. 风车咖啡"]
+    assert "营业时间是十点到二十点，风车咖啡在一楼" in rows[1] and len(rows[1]) < 260
 
 
 def test_deepseek网页搜索识图与抓正文走私事检查并记账(tmp_path):
@@ -528,7 +685,7 @@ def test_deepseek网页搜索识图与抓正文走私事检查并记账(tmp_path
 
         async def private(text, images=()):
             if "私密" in text:
-                return Permission(False, "里面带出了他的私事，没搜。")
+                return Permission(False, "里面带出了他的私事")
             return Permission(True)
 
         ws = WebSearch(rig.models, rig.clock, private, pics)
@@ -537,7 +694,7 @@ def test_deepseek网页搜索识图与抓正文走私事检查并记账(tmp_path
 
         # 1. 文本搜索 + 私事拦截
         blocked = await tools["web_search"].run(call, {"query": "私密住址"})
-        assert blocked.state == "failed" and "私事" in blocked.text
+        assert blocked.state == "failed" and blocked.text == "没去搜「私密住址」，里面带出了他的私事。"
         res = await tools["web_search"].run(call, {"query": "star party", "count": 3})
         assert res.state == "done" and res.outside and "小镇天文台公告" in res.text
         assert sent_bodies[-1] == {"type": "text", "query": "star party", "count": 3}

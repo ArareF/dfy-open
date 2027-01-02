@@ -17,7 +17,7 @@ description = "往前走，或者转过身。"
 required = ["direction"]
 slow = false
 sends = false
-usage = "move 的 direction 是前进、后退、左转、右转。左转和右转是转身，再前进才走到另一条路。每步都看图。说没走成，多半是那边没有路，或者那张是别人拍的单张照片，换个方向或换个地方。"
+usage = "move 的 direction 是前进、后退、左转、右转。前进走脸前面那条路，走完脸朝着路；后退脸不转。左转和右转是转身，一次三四十度，再前进才走到另一条路。每步都看图。前面没路时会说哪边还能走；别人拍的单张照片哪边都走不了，换个地方。"
 [actions.move.parameters]
 direction = { type = "string", enum = ["前进","后退","左转","右转"] }
 

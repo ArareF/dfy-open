@@ -10,11 +10,11 @@ required = ["prompt"]
 slow = true
 sends = false
 awaited = true
-usage = "draw(prompt)，只写想画什么；self=true 用我的样子；source 选原文或作品作参考。没说的画风别加。skip_codex=true 这次不等 Codex，直接换后面的几家画。"
+usage = "draw(prompt)，只写想画什么；画我自己就写 self，选穿哪一身：平时、黑大衣、暖冬斗篷。没说穿什么、或者是别的衣服，都选平时；source 选原文或作品作参考。没说的画风别加。skip_codex=true 这次不等 Codex，直接换后面的几家画。"
 [actions.draw.parameters]
 prompt = "想画什么、什么样"
 source = "参考哪条原文或作品"
-self = {enum = [true, false]}
+self = {enum = ["平时", "黑大衣", "暖冬斗篷"]}
 skip_codex = {enum = [true, false]}
 size = "宽x高"
 ratio = "宽:高"

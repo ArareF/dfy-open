@@ -114,8 +114,16 @@ class Unavailable(Exception):
     """没连上，或者没回完整。"""
 
 
+class Unreadable(Unavailable):
+    """连上了，那边说送去的东西读不了，再送一遍也一样。"""
+
+
 class Refused(Exception):
     """没发出去，里面写着为什么，直接给她看。"""
+
+
+class Withheld(Refused):
+    """查私事没让发。马上告诉她，好换个说法。"""
 
 
 class Rejected(Exception):

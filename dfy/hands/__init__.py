@@ -91,6 +91,7 @@ class Hands:
         self.state = store.get("hands", {"view": [], "new": [], "fresh": True})
         self.event = asyncio.Event()
         self.working = False
+        self.undone = set()  # 这一件里填错了、还没做成的：会发到外面的是 True，别的是 False
         self.changed_activity = self.poke = lambda: None
         self.exert = lambda read_chars, write_chars: None
         self.queue.completed.append(self._completed)
@@ -154,7 +155,7 @@ class Hands:
         """这一步的结果还不到给她的时候：叫它的那件交代还没办完，或者做好以后接着办的还没办完，比如画好了正往群里发。"""
         after = job + ":done"
         return any(job.startswith(r["id"] + ":") or r["id"].startswith(after) for r in self.ledger.open("request")) or any(
-            j["id"].startswith(after) and j["state"] != "uncertain" for j in self.ledger.open("job"))
+            j["id"].startswith(after) for j in self.ledger.open("job"))
 
     async def _due(self, text):
         self.tell(f"到点了，{text}", True)
@@ -163,16 +164,17 @@ class Hands:
 
     # 一件件办
 
-    def _request(self, id, want, text, result="", origins=()):
+    def _request(self, id, want, text, result="", origins=(), images=()):
         """result：接着前一件办的，前一件的结果。"""
         self.ledger.put("request", {"id": id, "want": want, "text": text, "result": result, "started": False,
-                                    "origins": origins})
+                                    "origins": origins, "images": images})
         self.working = True
         self.event.set()
 
     def _continue(self, job):
         if after := job.get("after"):
-            self._request(job["id"] + ":done", after, job["text"] if ORIGINAL in after else "", job["result"], job["origins"])
+            self._request(job["id"] + ":done", after, job["text"] if ORIGINAL in after else "", job["result"],
+                          job["origins"], job.get("images", ()))
 
     async def _limit(self, job):
         kind = {"drawing__draw": "画", "drawing__edit": "画", "music__compose": "歌"}.get(job["tool"])
@@ -239,6 +241,19 @@ class Hands:
         row = self.store.db.execute("SELECT raw FROM hands_seen WHERE id=?", (id,)).fetchone()
         return arrived(json.loads(row["raw"])) if row else self._item(id)
 
+    def _unseen(self, parts):
+        """这一段里已经有的图，不放第二遍。"""
+        seen = {p["file"] for m in self.messages if isinstance(m["content"], list)
+                for p in m["content"] if p["type"] == "image"}
+        fresh = []
+        for part in parts:
+            if part["type"] == "image":
+                if part["file"] in seen:
+                    continue
+                seen.add(part["file"])
+            fresh.append(part)
+        return fresh
+
     def _begin(self, request):
         parts = [{"type": "text", "text": "她刚看到的："}] if self.state["new"] else []
         for id, mode, notice in self.state["new"]:
@@ -252,6 +267,7 @@ class Hands:
             parts.append({"type": "text", "text":
                           f"{id}｜{item.place.label}（窗口 {item.place.id}）｜{item.who}：{item.text}"})
             parts += [{"type": "image", "file": f} for f in item.images]
+        parts += [{"type": "image", "file": f} for f in request.get("images", ())]
         text = f"现在是{local(self.clock.now()):%Y-%m-%d %H:%M}。"
         text += (f"前面那件做好了：{request['result']}\n接着办：{request['want']}" if request.get("result")
                  else f"她想做的：{request['want']}")
@@ -262,7 +278,7 @@ class Hands:
         if later:
             text += f"\n后面还排着没办的事（这些轮到了会再交代，现在先别办）：\n{later}"
         parts.append({"type": "text", "text": text})
-        self._say({"role": "user", "content": parts})
+        self._say({"role": "user", "content": self._unseen(parts)})
         self.state["new"] = []
         self.store.put("hands", self.state)
         request["started"] = True
@@ -315,7 +331,9 @@ class Hands:
                 if not request["text"] and not (args["text"].strip() and args["text"] in request["want"]):
                     raise ValueError("她没单独写要发的字。想做的事里写着的，text 照抄那一句，一个字不改；没写就问她")
         except ValueError as error:
+            self.undone.add(tool.sends)
             return f"没做：{error}"
+        self.undone -= {True, False} if name == "ask" else {tool.sends}  # 换了个做法做成的，或者已经问她了，就不算
         after = args.pop("after", "")
         args = {k: request["text"] if v == ORIGINAL else v for k, v in args.items()}
         job = self.queue.add(f"{request['id']}:{id}", request, name, args, after)
@@ -335,7 +353,8 @@ class Hands:
     def _hide(self, entry):
         """先换掉看到的，她交代的那句留着；还不收再连它一起换。"""
         message = entry[1]
-        seen = isinstance(message["content"], list) and len(message["content"]) > 1 and message["content"][0] != HIDDEN
+        seen = (isinstance(message["content"], list) and len(message["content"]) > 1
+                and message["content"][0] != HIDDEN and message["content"][-1]["type"] == "text")  # 工具带回的图那条没有她的话
         message["content"] = [HIDDEN, message["content"][-1]] if seen else HIDDEN["text"]
         message.pop("reasoning_content", None)
         for call in message.get("tool_calls", ()):
@@ -344,6 +363,18 @@ class Hands:
     async def _finish_tools(self, request):
         for id, name, args in self._waiting():
             self._say({"role": "tool", "tool_call_id": id, "content": await self._act(request, id, name, args)})
+        last = max((n for n, m in enumerate(self.messages) if m["role"] == "assistant"), default=0)
+        parts = []
+        for message in self.messages[last:]:
+            if message["role"] == "tool":
+                job = self.ledger.get("job", f"{request['id']}:{message['tool_call_id']}")
+                # 慢的当时只回了“交代下去了”，回执里没有编号，图等接着办时再给
+                if job.get("images") and job["source"] in message["content"]:
+                    parts.append({"type": "text", "text": f"图的编号 {job['source']}"})
+                    parts += [{"type": "image", "file": f} for f in job["images"]]
+        parts = self._unseen(parts)
+        if any(p["type"] == "image" for p in parts):
+            self._say({"role": "user", "content": parts})
 
     async def _process(self, request):
         if not request["started"]:
@@ -352,6 +383,7 @@ class Hands:
             self._begin(request)
         else:
             await self._finish_tools(request)  # 重启后只补当前任务没收完的回执
+        self.undone = set()
         for _ in range(config.HAND_STEPS):
             self.manuals()
             schemas = [function(t.name, t.description, t.parameters, t.required) for t in self.tools.values()]
@@ -372,6 +404,9 @@ class Hands:
             self._say(answer)
             self.exert(0, length(answer))
             if not answer.get("tool_calls"):
+                if self.undone:
+                    words = f"，「{request['text']}」没发出去" if request["text"] else ""
+                    self.tell(f"「{request['want']}」没办成{words}。", True)
                 return
             await self._finish_tools(request)
         self.tell(f"「{request['want']}」试了好几步，还是没办完。", True)

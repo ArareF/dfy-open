@@ -1,4 +1,4 @@
-"""在专注的窗口里打字：拆成短句，一条条发，方括号里的换成表情包。对应「打的字」「拆成短句」。"""
+"""在专注的窗口里打字：分成几条，挨个发，方括号里的换成表情包。对应「打的字」「拆成短句」。"""
 import asyncio
 import json
 import re
@@ -7,11 +7,12 @@ from pathlib import Path
 
 from .. import config
 from ..store import dump
-from ..things import Refused, Rejected, Unavailable
+from ..things import Refused, Rejected, Unavailable, Withheld
 
 FOXES = {p.stem: p for p in (Path(__file__).parents[1] / "assets/表情包").glob("*.png")}
 LINK = r"https?://[!-~]+"
 SENTENCE = re.compile(rf"(?:{LINK}|[^，。！？；,!?;])+[，。！？；,!?;]*|[，。！？；,!?;]+")  # 网址里的标点不拆
+WHOLE = re.compile(rf"(?:{LINK}|[^。！？；!?;])+[。！？；!?;]*|[。！？；!?;]+")  # 一整句，逗号不算断
 
 
 def typing_seconds(text):
@@ -22,7 +23,7 @@ def typing_seconds(text):
 
 
 def sentences(text, limit=None):
-    """平常按换行、标点拆；平台出口按上限拆，保留每个字和空白。"""
+    """出声说的按换行、标点拆；平台出口按上限拆，保留每个字和空白。"""
     if limit is not None:
         while text:
             end = min(limit, len(text))
@@ -37,10 +38,25 @@ def sentences(text, limit=None):
         yield from SENTENCE.findall(line) if len(line) > config.SENTENCE_CHARS else [line]
 
 
+def messages(text):
+    """聊天里分成几条发：按整句凑，凑到 SENTENCE_CHARS 为止；一句就超了的，才从逗号断。"""
+    def fill(parts):
+        out = []
+        for part in parts:
+            if out and len(out[-1]) + len(part) <= config.SENTENCE_CHARS:
+                out[-1] += part
+            else:
+                out.append(part)
+        return out
+    for line in filter(None, map(str.strip, text.splitlines())):
+        yield from fill(part for whole in WHOLE.findall(line)
+                        for part in (fill(SENTENCE.findall(whole)) if len(whole) > config.SENTENCE_CHARS else [whole]))
+
+
 def pieces(text):
     """字先发完，方括号里的图跟在后面。"""
     parts = re.split(r"\[([^\[\]\n]+)\]", text)
-    yield from (("text", s) for s in sentences("".join(parts[::2])))
+    yield from (("text", s) for s in messages("".join(parts[::2])))
     yield from (("sticker", want) for want in parts[1::2])
 
 
@@ -55,7 +71,7 @@ class Typing:
         self.troubles = []  # 没发出去的：（几点, 哪儿）
         self.active = set()  # 手也用同一条打字队列
         self.changed = lambda: None
-        self.allow = None  # async (窗口, 整段字)：带出他的私事就抛 Refused
+        self.allow = None  # async (窗口, 整段字)：带出他的私事就抛 Withheld
         self.locks = defaultdict(asyncio.Lock)
         self.db.execute("""CREATE TABLE IF NOT EXISTS typing (
             id TEXT PRIMARY KEY, place TEXT, software TEXT, parts TEXT, at INTEGER)""")
@@ -72,7 +88,7 @@ class Typing:
         where, text = delivery.action.where, delivery.action.text
         place, name = self.resolve(where)
         if not place:
-            self.tell(f"没在看着「{where}」，刚才那句没发出去。")
+            self.tell(f"「{where}」没开着，「{text}」没发出去。")
             return
         self.focus(place, name)
         with self.db:
@@ -100,11 +116,12 @@ class Typing:
                 await send(row["place"], kind, value, f"{row['id']}:{n}")
             self._at(row, n + 1)
         async with self.locks[row["place"]]:
+            text = "\n".join(value for kind, value in parts if kind == "text")
             try:
-                await self.allow(row["place"], "\n".join(value for kind, value in parts if kind == "text"))
+                await self.allow(row["place"], text)
                 await self.type(send, row["place"], parts, emit, row["at"])
             except Refused as error:
-                self.tell(f"没发出去：{error}")
+                self.tell(f"「{text}」没发出去，{error}", isinstance(error, Withheld))
                 self.troubles = [*self.troubles[-9:], (self.clock.now(), f"{row['software']} 有一条没发出去。")]
             self._at(row, -1)
 

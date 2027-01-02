@@ -6,9 +6,12 @@ import importlib.util
 from io import BytesIO
 import json
 from pathlib import Path
+import re
+from types import SimpleNamespace
 
 import pytest
 import httpx
+from aiohttp import web
 from PIL import Image
 from playwright.async_api import async_playwright
 
@@ -16,7 +19,8 @@ from dfy import config
 from dfy.clock import FakeClock
 from dfy.exit.browser import Browser as ExitBrowser
 from dfy.exit.remote import Remote
-from dfy.exit.video import captions, segment
+from dfy.exit.video import captions, run, segment
+from dfy.exit.video_range import RangeRelay, direct
 from dfy.things import Refused
 from dfy.hands.work import Call
 from dfy.store import Store
@@ -149,6 +153,24 @@ def test_推特未读私信涨了才说头一回只记数(tmp_path):
         assert await news(2, 0) == []
         assert await news(2, 1) == [("私信", "https://x.com/messages")]
         assert await news(2, 1) == [] and await news(0, 0) == [] and len(await news(0, 1)) == 1
+        tool.db.close()
+    asyncio.run(scenario())
+
+
+def test_推特未读数被拒不耽误看推文正文被拒才歇(tmp_path):
+    async def scenario():
+        tool, replay, clock, fixture = rig("x", tmp_path)
+        badge = {"url": "https://x.com/i/api/graphql/a/ViewerBadgeCounts", "status": 429, "body": {"unreadable": True}}
+        replay.screen["packets"].append(badge)
+        assert (await tool.run("news", {}, {}))["state"] == "done"
+        assert fixture["expected"] in (await tool.run("home", {}, {}))["text"]
+        replay.screen["packets"] = [badge]
+        assert (await tool.run("news", {}, {}))["text"] == "通知没能读出来。"
+        assert (await tool.run("read", {}, {}))["state"] == "done"  # 刚才读到的还在眼前
+        replay.screen["packets"] = [fixture["screen"]["packets"][0] | {"status": 429, "body": {"unreadable": True}}]
+        assert "拦住" in (await tool.run("home", {}, {}))["text"]
+        count = len(replay.calls)
+        assert (await tool.run("home", {}, {}))["state"] == "failed" and len(replay.calls) == count
         tool.db.close()
     asyncio.run(scenario())
 
@@ -328,11 +350,14 @@ def test_headless_page_captures_response_and_checks_before_send(tmp_path, monkey
 
 
 def test_新流403只延后再读一次其他错误不重试(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     async def scenario():
         pauses, commands = [], []
+        original_sleep = asyncio.sleep
         async def sleep(seconds):
-            pauses.append(seconds)
+            if seconds:
+                pauses.append(seconds)
+            else:
+                await original_sleep(seconds)
         async def cookies(urls):
             return []
         async def command(argv):
@@ -356,6 +381,104 @@ def test_新流403只延后再读一次其他错误不重试(tmp_path, monkeypat
     asyncio.run(scenario())
 
 
+def test_video_relay_disconnect_truncation_and_cleanup(monkeypatch):
+    monkeypatch.setattr(config, "WEB_VIDEO_CHUNK_BYTES", 8)
+
+    async def scenario():
+        waiting, disconnected = asyncio.Event(), asyncio.Event()
+        requests = []
+        async def origin(request):
+            requests.append(request.headers["Range"])
+            if request.path == "/denied":
+                return web.Response(status=403)
+            if request.path == "/whole":
+                return web.Response(body=bytes(range(24)))
+            start, end = map(int, re.fullmatch(r"bytes=(\d+)-(\d+)", request.headers["Range"]).groups())
+            end = min(end, 23)
+            if request.path == "/file":
+                return web.Response(status=206, body=bytes(range(start, end + 1)), headers={
+                    "Content-Range": f"bytes {start}-{end}/24"})
+            response = web.StreamResponse(status=206, headers={
+                "Content-Range": f"bytes {start}-{end}/24", "Content-Length": str(end - start + 1)})
+            await response.prepare(request)
+            await response.write(b"a")
+            if request.path == "/short":
+                request.transport.abort()
+            else:
+                waiting.set()
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    disconnected.set()
+            return response
+        app = web.Application()
+        app.router.add_get("/{name}", origin)
+        server = web.AppRunner(app, access_log=None, handler_cancellation=True)
+        await server.setup()
+        await web.TCPSite(server, "127.0.0.1", 0).start()
+        address = f"http://127.0.0.1:{server.addresses[0][1]}"
+        stream = {"url": address + "/file", "headers": {}, "live": False}
+        try:
+            async with httpx.AsyncClient() as client:
+                async with RangeRelay([stream]) as relay:
+                    assert (await client.get(relay.urls[0], headers={"Range": "bytes=5-21"})).content == bytes(range(5, 22))
+                    assert (await client.get(relay.urls[0], headers={"Range": "bytes=-5"})).content == bytes(range(19, 24))
+                    assert (await client.get(relay.urls[0])).content == bytes(range(24))
+                    assert (await client.head(relay.urls[0])).headers["Content-Length"] == "24"
+                    relay.check()
+                async with RangeRelay([stream | {"url": address + "/whole"}]) as relay:
+                    got = await client.get(relay.urls[0], headers={"Range": "bytes=5-21"})
+                    assert got.status_code == 200 and got.content == bytes(range(24))
+                    relay.check()
+                async with RangeRelay([stream | {"url": address + "/denied?signature=secret"}]) as relay:
+                    assert (await client.get(relay.urls[0])).status_code == 403
+                    with pytest.raises(OSError, match="403"):
+                        relay.check()
+                async with RangeRelay([stream | {"url": address + "/short"}]) as relay:
+                    with pytest.raises(httpx.RemoteProtocolError):
+                        await client.get(relay.urls[0])
+                    with pytest.raises(OSError):
+                        relay.check()
+                for stop in ("disconnect", "cancel", "timeout"):
+                    waiting.clear()
+                    disconnected.clear()
+                    requests.clear()
+                    relay = RangeRelay([stream | {"url": address + "/wait"}])
+                    async def read():
+                        async with relay:
+                            async with client.stream("GET", relay.urls[0], headers={"Range": "bytes=0-"}) as response:
+                                async for _ in response.aiter_raw():
+                                    if stop == "disconnect":
+                                        break
+                                    waiting.set()
+                                    await asyncio.Event().wait()
+                            await asyncio.wait_for(disconnected.wait(), 2)
+                            assert not relay.errors
+                    task = asyncio.create_task(read())
+                    await asyncio.wait_for(waiting.wait(), 2)
+                    if stop == "cancel":
+                        task.cancel()
+                        with pytest.raises(asyncio.CancelledError):
+                            await task
+                    elif stop == "timeout":
+                        with pytest.raises(TimeoutError):
+                            await asyncio.wait_for(task, .01)
+                    else:
+                        await task
+                    await asyncio.wait_for(disconnected.wait(), 2)
+                    assert requests == ["bytes=0-7"] and not relay.tasks
+                    assert relay.http.is_closed
+                    with pytest.raises(httpx.ConnectError):
+                        await client.get(relay.urls[0])
+            assert not direct(stream | {"live": True})
+            assert not direct(stream | {"url": address + "/file.m3u8?token=x"})
+            assert not direct(stream | {"url": address + "/file.mpd"})
+            assert not direct(stream | {"protocol": "http_dash_segments"})
+        finally:
+            await server.cleanup()
+    asyncio.run(scenario())
+
+
 def test_video_segment_subtitle_and_silent_audio_handoff(tmp_path):
     async def scenario():
         pictures, commands = Pictures(), []
@@ -367,7 +490,7 @@ def test_video_segment_subtitle_and_silent_audio_handoff(tmp_path):
             async def cookies(self, urls):
                 return []
         lines = captions("WEBVTT\n\n00:00:10.000 --> 00:00:12.000\n窗外有雪。\n\n00:00:40.000 --> 00:00:42.000\n下一段。")
-        streams = [{"url": "https://media.test/video", "headers": {}, "vcodec": "h264", "acodec": "none", "live": False},
+        streams = [{"url": "https://media.test/video", "headers": {}, "vcodec": "h264", "acodec": "none", "live": False, "duration": 3919},
                    {"url": "https://media.test/audio", "headers": {}, "vcodec": "none", "acodec": "aac", "live": False}]
         async def command(argv):
             commands.append(argv)
@@ -377,12 +500,14 @@ def test_video_segment_subtitle_and_silent_audio_handoff(tmp_path):
             else:
                 target.write_bytes(b"test audio or clip")
         got = await segment(Page(), pictures, {"start": 0, "seconds": 30}, lambda *_: (streams, lines, [(3.0, "来了"), (40.0, "后面的")]), command)
-        assert got["text"] == "窗外有雪。\n弹幕：来了" and "audio" not in got and got["position"] == 30
+        assert got["text"] == "窗外有雪。\n弹幕：来了\n看到 0:30，全长 1:05:19。" and "audio" not in got and got["position"] == 30
         assert commands[0][commands[0].index("-t") + 1] == "30.0"
         got = await segment(Page(), pictures, {"start": 30, "seconds": 30}, lambda *_: (streams, [], []), command)
         assert "audio" in got and all(c[0] == "ffmpeg" for c in commands)
         tool, replay, clock, _ = rig("youtube", tmp_path)
         async def browse(operation, args):
+            if operation == "position":
+                return {"state": "done", "url": Page.url}
             assert operation == "video" and args["start"] == 0
             return got | {"images": [base64.b64encode(pictures.saved[-1]).decode()]}
         tool.browse = browse
@@ -390,6 +515,160 @@ def test_video_segment_subtitle_and_silent_audio_handoff(tmp_path):
         assert delivered["sounds"][0].endswith(".opus") and delivered["images"][0].endswith(".webp")
         assert (tmp_path / delivered["sounds"][0]).exists()
         assert not Path(commands[-1][-1]).exists()
+        tool.db.close()
+        got = await segment(Page(), pictures, {"start": 3900, "seconds": 10}, lambda *_: (streams, [], []), command)
+        assert got["text"] == "看到 1:05:10，全长 1:05:19。"
+        count = len(commands)
+        got = await segment(Page(), pictures, {"start": 4000, "seconds": 30}, lambda *_: (streams, [], []), command)
+        assert got["position"] == 3919 and got["text"] == "看到结尾了，全长 1:05:19。"
+        assert len(commands) == count
+        live = [s | {"live": True} for s in streams]
+        got = await segment(Page(), pictures, {"start": 0, "seconds": 30}, lambda *_: (live, [], []), command)
+        assert got["text"] == "" and not got["ended"]
+        assert commands[-3][commands[-3].index("-i") + 1] == live[0]["url"]
+    asyncio.run(scenario())
+
+
+def test_video_real_ffmpeg_bounded_ranges_and_short_tail(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "WEB_VIDEO_CHUNK_BYTES", 16 * 1024)
+
+    async def scenario():
+        video, sound = tmp_path / "video.mp4", tmp_path / "audio.m4a"
+        await run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y",
+                   "-f", "lavfi", "-i", "testsrc2=size=192x108:rate=12",
+                   "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+                   "-map", "0:v", "-t", "65.4", "-c:v", "libx264", "-g", "12", "-threads", "1", str(video),
+                   "-map", "1:a", "-t", "65.4", "-c:a", "aac", str(sound)])
+        media = {"video": video.read_bytes(), "audio": sound.read_bytes()}
+        requests, commands = [], []
+
+        async def origin(request):
+            match = re.fullmatch(r"bytes=(\d+)-(\d+)", request.headers.get("Range", ""))
+            if not match or int(match[2]) - int(match[1]) >= config.WEB_VIDEO_CHUNK_BYTES:
+                return web.Response(status=403)
+            assert request.headers["Cookie"] == "session=private"
+            assert request.headers["Referer"] == "https://www.bilibili.com/"
+            data = media[request.match_info["name"]]
+            start, end = int(match[1]), min(int(match[2]), len(data) - 1)
+            requests.append((request.match_info["name"], start, end))
+            if start >= len(data):
+                return web.Response(status=416, headers={"Content-Range": f"bytes */{len(data)}"})
+            return web.Response(status=206, body=data[start:end + 1], headers={
+                "Content-Range": f"bytes {start}-{end}/{len(data)}"})
+
+        app = web.Application()
+        app.router.add_get("/{name}", origin)
+        server = web.AppRunner(app, access_log=None)
+        await server.setup()
+        await web.TCPSite(server, "127.0.0.1", 0).start()
+        address = f"http://127.0.0.1:{server.addresses[0][1]}"
+        streams = [{"url": address + "/" + name + "?signature=secret", "duration": 65.4,
+                    "headers": {"Cookie": "session=private", "Referer": "https://www.bilibili.com/"},
+                    "live": False, "vcodec": "h264" if name == "video" else "none",
+                    "acodec": "none" if name == "video" else "aac"} for name in media]
+        async def cookies(_):
+            return []
+        page = SimpleNamespace(url="https://www.bilibili.com/video/BVfake/", context=SimpleNamespace(cookies=cookies))
+        async def command(argv):
+            commands.append(argv)
+            await run(argv)
+        pictures = Pictures()
+        try:
+            for start, expected, position in ((20, "看到 0:50，全长 1:05。", 50), (65, "看到结尾了，全长 1:05。", 65.4)):
+                got = await segment(page, pictures, {"start": start, "seconds": 30}, lambda *_: (streams, [], []), command)
+                assert got["state"] == "done", got
+                assert got["text"] == expected and got["position"] == position
+                assert got["ended"] == (start == 65)
+                image = Image.open(BytesIO(pictures.saved[-1])).convert("L")
+                width, height = config.WEB_FRAME_WIDTH, config.WEB_FRAME_HEIGHT
+                assert image.size == (width * 3, height * 2)
+                for row in range(2):
+                    for col in range(3):
+                        low, high = image.crop((col * width, row * height, (col + 1) * width, (row + 1) * height)).getextrema()
+                        assert high > low
+                audio = tmp_path / "heard.opus"
+                audio.write_bytes(base64.b64decode(got["audio"]))
+                await run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(audio), "-f", "null", "-"])
+            assert {name for name, _, _ in requests} == {"video", "audio"}
+            assert any(start > config.WEB_VIDEO_CHUNK_BYTES for _, start, _ in requests)
+            clips = [argv for argv in commands if argv[-1].endswith("clip.mkv")]
+            assert all("-headers" not in argv and "signature" not in str(argv) for argv in clips)
+            assert float(clips[-1][clips[-1].index("-t") + 1]) == pytest.approx(.4)
+            async with httpx.AsyncClient() as client:
+                for argv in clips:
+                    with pytest.raises(httpx.ConnectError):
+                        await client.get(argv[argv.index("-i") + 1])
+        finally:
+            await server.cleanup()
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("name", ["bili", "youtube"])
+def test_video_positions_reopen_end_failure_and_private_diagnostic(tmp_path, name):
+    async def scenario():
+        tool, replay, clock, fixture = rig(name, tmp_path)
+        if name == "bili":
+            first = "https://www.bilibili.com/video/BVfirst/"
+            second = first + "?p=2"
+        else:
+            first = "https://www.youtube.com/watch?v=first"
+            second = "https://www.youtube.com/watch?v=second"
+        current, starts, fail = first, [], False
+        async def cookies(_):
+            return [{"value": "cookie-secret"}]
+        async def browse(operation, args):
+            nonlocal current
+            if operation in ("open", "navigate"):
+                current = args["url"]
+                replay.screen["cursor"] = current
+            if operation == "position":
+                return {"state": "done", "url": current}
+            if operation != "video":
+                return await replay(operation, args)
+            starts.append(args["start"])
+            if fail:
+                def fetch(*_):
+                    raise OSError("HTTP 500 https://media.test/file?signature=secret&token=hidden\nCookie: cookie-secret")
+                page = SimpleNamespace(url=current, context=SimpleNamespace(cookies=cookies))
+                return await segment(page, Pictures(), args, fetch)
+            position = min(args["start"] + 30, 65)
+            return {"state": "done", "text": "看到结尾了，全长 1:05。" if position == 65 else "看到 0:30，全长 1:05。",
+                    "position": position, "ended": position == 65, "cursor": current}
+        tool.browse = browse
+        await tool.run("open", {"url": first}, {})
+        await tool.run("watch", {}, {})
+        await tool.run("watch", {}, {})
+        await tool.run("open", {"url": second}, {})
+        await tool.run("watch", {}, {})
+        await tool.run("close", {}, {})
+        tool.db.close()
+        cls, _ = load(name)
+        tool = cls(name, tmp_path, tmp_path / "data", browse, clock.now)
+        tracked = first + ("&" if "?" in first else "?") + "tracking=changed"
+        await tool.run("open", {"url": tracked}, {})
+        assert (await tool.run("watch", {}, {}))["text"] == "看到结尾了，全长 1:05。"
+        await tool.run("watch", {}, {})
+        await tool.run("listen", {"start": 12}, {})
+        fail = True
+        got = await tool.run("watch", {}, {})
+        assert got["text"] == "这段视频没看成。" and got["state"] == "failed"
+        assert "HTTP 500 https://media.test/file" in got["diagnostic"]
+        assert all(word not in got["diagnostic"] for word in ("?", "signature", "secret", "hidden", "Cookie"))
+        assert not got["cursor"]
+        runtime = Runtime(tmp_path / "sandbox", clock, {})
+        install(runtime.root)
+        async def command(*_):
+            return json.dumps(got)
+        runtime.command = command
+        assert await runtime.call(name, "watch", "failed-video", {}, {}) == got
+        saved = json.loads(runtime.db.execute("SELECT result FROM calls WHERE id='failed-video'").fetchone()[0])
+        assert saved["diagnostic"] == got["diagnostic"]
+        runtime.db.close()
+        fail = False
+        await tool.run("watch", {}, {})
+        await tool.run("open", {"url": second}, {})
+        await tool.run("watch", {}, {})
+        assert starts == [0, 30, 0, 60, 0, 12, 42, 42, 30]
         tool.db.close()
     asyncio.run(scenario())
 
@@ -416,6 +695,9 @@ def test_remote_open_focus_and_private_cursor_are_separate(tmp_path):
             if request.url.path == "/tools":
                 return httpx.Response(200, json={})
             assert request.url.path == "/call"
+            if json.loads(request.content)["action"] == "watch":
+                return httpx.Response(200, json={"state": "failed", "text": "这段视频没看成。", "images": [],
+                    "sounds": [], "files": [], "cursor": "", "diagnostic": "HTTP 500 https://media.test/file"})
             return httpx.Response(200, json={"state": "done", "text": "小桥：雪地里的一只猫", "images": [],
                 "sounds": [], "files": [], "cursor": "仅给手的按钮编号", "focus": {"place": "web:youtube", "label": "油管"}})
         remote = Remote("http://fake", "test", store, FakeClock(1000), Pictures(), object(), hear, httpx.MockTransport(handle))
@@ -423,6 +705,8 @@ def test_remote_open_focus_and_private_cursor_are_separate(tmp_path):
         got = await remote.call("youtube", "open", Call("open", "看看", "", {}, {}), {"url": "https://www.youtube.com/"})
         assert focused == [("web:youtube", "油管")]
         assert "编号" not in got.text and got.note == "仅给手的按钮编号"
+        failed = await remote.call("youtube", "watch", Call("watch", "看一段", "", {}, {}), {})
+        assert failed.text == "这段视频没看成。" and not failed.note
         await remote.http.aclose()
         store.db.close()
     asyncio.run(scenario())

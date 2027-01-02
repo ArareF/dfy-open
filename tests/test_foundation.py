@@ -250,6 +250,26 @@ def test_几样一起做和什么都不做(tmp_path):
     run(scenario)
 
 
+def test_安静待着不叫手也不发东西(tmp_path):
+    async def scenario():
+        turns = [called(("quiet", {})), called(("quiet", {}), content="嗯。")]
+
+        async def think(messages):
+            return turns.pop(0)
+
+        rig = Rig(tmp_path, think)
+        await rig.app.start()
+        rig.hear("我先写会儿东西")
+        await rig.app.tick()
+        assert not rig.sent and not rig.app.store.deliveries() and not rig.app.store.pending()
+        rig.hear("你在就行")
+        await rig.app.tick()
+        assert [d.action for d in rig.sent] == [Say("嗯。")]
+        assert not turns and rig.app.brain.state["messages"][-1]["content"] == "ok"
+        await rig.app.close()
+    run(scenario)
+
+
 def test_先回一句再去办发到叫她的那个地方(tmp_path):
     async def scenario():
         yard = Place("g1", "QQ", "群", "小院")
